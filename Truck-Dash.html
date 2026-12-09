@@ -125,7 +125,22 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 <script>
 {
 const $=id=>document.getElementById(id);
-const SERVICES=[0xfff0,0xffe0,0x18f0,'e7810a71-73ae-499d-8c15-faa9aef0c3f2','6e400001-b5a3-f393-e0a9-e50e24dcca9e'];
+const full=u=>typeof u==='number'?'0000'+u.toString(16).padStart(4,'0')+'-0000-1000-8000-00805f9b34fb':u;
+const SERVICES=[0xfff0,0xffe0,0x18f0,'e7810a71-73ae-499d-8c15-faa9aef0c3f2','6e400001-b5a3-f393-e0a9-e50e24dcca9e'].map(full);
+const NAMES=['OBD','obd','Obd','V-LINK','Vlink','vLink','IOS','iOS','Android','VEEPEAK','Veepeak','iCar','ELM','Viecar','KONNWEI','Carista','BLE'];
+const errText=e=>{if(!e)return 'no details';if(e.name||e.message)return (e.name||'Error')+': '+(e.message||'');if(typeof e==='string')return e;try{return JSON.stringify(e)}catch(x){return String(e)}};
+async function pickDevice(){
+  try{return await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:SERVICES})}
+  catch(e1){
+    if(e1&&e1.name==='NotFoundError')throw e1;
+    note('First try failed ('+errText(e1)+'). Trying again by name…');
+    try{return await navigator.bluetooth.requestDevice({filters:NAMES.map(n=>({namePrefix:n})),optionalServices:SERVICES})}
+    catch(e2){
+      try{return await navigator.bluetooth.requestDevice({acceptAllDevices:true})}
+      catch(e3){throw {name:'Bluefy refused',message:'1) '+errText(e1)+' 2) '+errText(e2)+' 3) '+errText(e3)}}
+    }
+  }
+}
 const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 if(!document.fullscreenEnabled&&!document.webkitFullscreenEnabled)$('bFull').style.display='none';
 if(IOS)$('msg').textContent='iPhone: open this page in the Bluefy app with a Bluetooth LE OBD adapter, and close OBD Fusion first. Turn the phone sideways for the best layout.';
@@ -235,7 +250,7 @@ async function connect(){
   if(!navigator.bluetooth){setStatus('Bluetooth not available','err');note(IOS?'Safari and Chrome on iPhone can\'t use Bluetooth. Open this page in the free Bluefy app instead.':'This browser can\'t reach Bluetooth from here. Open the dashboard file directly in Chrome on Android.');return}
   try{
     setStatus('Pick your adapter…','wait');
-    dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:SERVICES});
+    dev=await pickDevice();
     dev.addEventListener('gattserverdisconnected',()=>{running=false;setStatus('Disconnected','err');save()});
     setStatus('Connecting…','wait');
     const gatt=await dev.gatt.connect();
@@ -259,7 +274,7 @@ async function connect(){
     setStatus('Live · '+(dev.name||'OBD adapter'),'on');note('');
     keepAwake();
     loop();
-  }catch(e){setStatus('Not connected','err');note(e.name==='NotFoundError'?'No adapter picked (or the list was cancelled). Close OBD Fusion fully and try again.':e.name==='SecurityError'?'Bluetooth was blocked by the browser. Open your own https link directly in Bluefy.':'Connection failed: '+e.name+' – '+e.message)}
+  }catch(e){setStatus('Not connected','err');note(e&&e.name==='NotFoundError'?'No adapter picked (or the list was cancelled). Close OBD Fusion fully and try again.':e&&e.name==='SecurityError'?'Bluetooth was blocked by the browser. Open your own https link directly in Bluefy.':'Connection failed: '+errText(e))}
 }
 
 async function loop(){
