@@ -255,22 +255,40 @@ async function connect(){
     setStatus('Connecting…','wait');
     const gatt=await dev.gatt.connect();
     const svcs=await gatt.getPrimaryServices();
-    rx=tx=null;
-    for(const s of svcs){
+    // collect every notify+write pair, known OBD services first
+    const pairs=[];
+    const rank=s=>{const i=SERVICES.indexOf(s.uuid);return i<0?99:i};
+    for(const s of [...svcs].sort((a,b)=>rank(a)-rank(b))){
       let chars=[];try{chars=await s.getCharacteristics()}catch(e){continue}
-      const n=chars.find(c=>c.properties.notify||c.properties.indicate);
-      const w=chars.find(c=>c.properties.write||c.properties.writeWithoutResponse);
-      if(n&&w){rx=n;tx=w;break}
+      const ns=chars.filter(c=>c.properties.notify||c.properties.indicate);
+      const ws=chars.filter(c=>c.properties.write||c.properties.writeWithoutResponse);
+      for(const n of ns)for(const w of ws)pairs.push([n,w,s.uuid]);
     }
-    if(!rx){setStatus('Adapter not recognized','err');note('Connected, but couldn\'t find the adapter\'s data channel. Tell Claude the adapter brand and model.');return}
-    await rx.startNotifications();
-    rx.addEventListener('characteristicvaluechanged',onData);
+    if(!pairs.length){setStatus('Adapter not recognized','err');note('Connected, but found no data channel on "'+(dev.name||'adapter')+'". Tell Claude this name.');return}
     setStatus('Setting up adapter…','wait');
-    await send('ATZ',4000);
+    let hello='';rx=tx=null;
+    for(const [n,w] of pairs){
+      try{await n.startNotifications()}catch(e){continue}
+      n.addEventListener('characteristicvaluechanged',onData);
+      rx=n;tx=w;
+      hello=await send('ATZ',4000);
+      if(hello==='TIMEOUT')hello=await send('ATI',2500);
+      if(hello!=='TIMEOUT')break;
+      n.removeEventListener('characteristicvaluechanged',onData);
+      try{await n.stopNotifications()}catch(e){}
+      rx=tx=null;
+    }
+    if(!rx){setStatus('Adapter not answering','err');note('Connected to "'+(dev.name||'adapter')+'" but it never replied on any of '+pairs.length+' channels. Tell Claude this message.');return}
     for(const c of ['ATE0','ATL0','ATS0','ATH0','ATSP0'])await send(c);
     setStatus('Finding truck protocol…','wait');
-    const r=await send('0100',12000);
-    if(!/41\s?00/i.test(r)){setStatus('No response from truck','err');note('Adapter is talking but the truck isn\'t. Turn the key to ON or start the engine, then Connect again.');return}
+    const clean=t=>t.replace(/[\r\n>]+/g,' ').trim();
+    let r=await send('0100',15000);
+    if(!/41\s?00/i.test(r)){ // 2008 F-150 is CAN 11-bit 500k: force it
+      note('Auto-detect failed ('+clean(r)+'). Trying CAN directly…');
+      await send('ATSP6');
+      r=await send('0100',8000);
+    }
+    if(!/41\s?00/i.test(r)){setStatus('No response from truck','err');note('Adapter said "'+clean(hello)+'" then "'+clean(r)+'". Make sure the key is ON or the engine is running, then Connect again. If it repeats, send Claude this line.');return}
     setStatus('Live · '+(dev.name||'OBD adapter'),'on');note('');
     keepAwake();
     loop();
