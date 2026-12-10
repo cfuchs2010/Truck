@@ -2,172 +2,174 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Truck Dash">
-<meta name="theme-color" content="#0c0304">
+<meta name="theme-color" content="#070203">
 <title>Truck Dash</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@500;600&display=swap" rel="stylesheet">
 <style>
-/* VOICE: a clean truck instrument cluster, readable at arm's length, nothing extra.
-   IDEA: an aftermarket digital gauge pod, black glass with red-lit numerals.
-   PICTURE: truck + GPS speed and the live MPG bar fill the screen; controls tuck away once live.
-   COLOUR and TYPE: black-red glass, white numerals, red accent; green/amber only as economy signal. Barlow Condensed.
-   LAYOUT: fills the screen exactly in portrait and landscape; tank and drive trips side by side at the bottom. */
-:root{color-scheme:dark;--bg:#0c0304;--panel:#1a0608;--line:#3d0e13;--ink:#fbeff0;--dim:#b8858a;--red:#ff3344;--rose:#f3b9bf;--good:#3ddc84;--warn:#ffb020;--bad:#ff7a2e;--track:#2a0b0f}
-*{box-sizing:border-box;min-width:0}
-html{-webkit-text-size-adjust:100%;text-size-adjust:100%;height:100%}
-body{margin:0;min-height:100%;background:radial-gradient(ellipse at 50% 0%,#2a070b 0%,var(--bg) 70%) fixed var(--bg);color:var(--ink);font:16px/1.4 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
-.num{font-family:"Barlow Condensed",system-ui,sans-serif;font-variant-numeric:tabular-nums;line-height:.9;white-space:nowrap}
-.lbl{color:var(--dim);font-size:14px;font-weight:600}
-button{font:600 15px Barlow,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+/* VOICE: a truck instrument cluster on an iPhone 16 Pro Max laid sideways. Calm, glanceable, nothing extra.
+   IDEA: black-glass cluster: tach left, speedometer centre, fuel economy right, info strip along the bottom.
+   PICTURE: three lit arc gauges with moving bars; the centre speed (truck + GPS averaged) is the hero.
+   COLOUR and TYPE: black-red glass, white numerals, red accent; green/amber only for economy; Barlow Condensed.
+   LAYOUT: fills the screen exactly, no scrolling; landscape is the cluster, portrait stacks the same parts. */
+:root{color-scheme:dark;--bg:#070203;--panel:#140506;--line:#3a0d12;--ink:#fbeff0;--dim:#a97a7f;--red:#ff2d3f;--rose:#f3b9bf;--good:#3ddc84;--warn:#ffb020;--bad:#ff7a2e;--track:#2a0a0e}
+*{box-sizing:border-box;min-width:0;margin:0}
+html,body{height:100%;overflow:hidden;background:var(--bg)}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{background:radial-gradient(ellipse 70% 60% at 50% 35%,#24060a 0%,var(--bg) 75%) var(--bg);color:var(--ink);font:16px/1.3 Barlow,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;touch-action:manipulation;overscroll-behavior:none}
+.num{font-family:"Barlow Condensed",system-ui,sans-serif;font-variant-numeric:tabular-nums;line-height:.88;white-space:nowrap}
+.lbl{color:var(--dim);font-size:13px;font-weight:600}
+button{font:600 16px Barlow,system-ui,sans-serif;min-height:48px;padding:0 18px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
 button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:inset 0 1px 0 #4a141a,0 0 40px #ff334410}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <style>
-.app{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;gap:10px;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
-.top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.stat{display:flex;align-items:center;gap:8px;margin-right:auto;color:var(--dim);font-weight:600;min-height:44px;padding:0 12px 0 4px;background:none;border:0}
-.dot{width:10px;height:10px;border-radius:50%;background:#555;flex:none}
-.dot.on{background:var(--good);box-shadow:0 0 10px var(--good)}
-.dot.wait{background:var(--warn)}
-.dot.err{background:var(--bad)}
-.btns{display:flex;gap:8px;flex-wrap:wrap}
-.go{background:#c8102e;color:#fff;border-color:#e0283f}
-.chev{color:var(--dim);font-size:13px;margin-left:2px}
-body.clean .btns{display:none}
-body:not(.clean) .chev{display:none}
+.app{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:6px;padding:max(6px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;height:28px}
+.stat{display:flex;align-items:center;gap:8px;min-height:28px;padding:0 10px 0 2px;border:0;background:none;color:var(--dim);font-size:14px;font-weight:600}
+.dot{width:9px;height:9px;border-radius:50%;background:#555;flex:none}
+.dot.on{background:var(--good);box-shadow:0 0 8px var(--good)}
+.dot.wait{background:var(--warn)}.dot.err{background:var(--bad)}
+.clock{color:var(--dim);font:600 16px "Barlow Condensed",system-ui,sans-serif;letter-spacing:.02em}
 </style>
-<div class="app">
+<div class="app" id="app">
 <div class="top">
-  <button class="stat" id="stat" aria-label="Show or hide controls"><span class="dot" id="dot"></span><span id="status">Not connected</span><span class="chev">· tap for controls</span></button>
-  <div class="btns">
-    <button class="go" id="bConnect">Connect</button>
-    <button id="bDemo">Demo</button>
-    <button id="bFull">Full screen</button>
-    <button id="bClean">Hide</button>
-  </div>
+  <button class="stat" id="stat" aria-label="Open controls"><span class="dot" id="dot"></span><span id="status">Not connected</span></button>
+  <span class="clock" id="clock"></span>
 </div>
 
 <style>
-.main{flex:1 1 auto;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px;min-height:0}
-.speed{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;text-align:center}
-.pair{display:grid;grid-template-columns:minmax(0,1fr) 2px minmax(0,1fr);align-items:center;gap:clamp(8px,2vw,24px);width:100%}
-.pair .sep{height:70%;background:var(--line);border-radius:1px}
-.speed .num{font-size:clamp(72px,min(15vw,17vh),240px);font-weight:700;letter-spacing:-.02em;text-shadow:0 0 30px #ff33442e}
-.unit{font-size:clamp(16px,min(3vw,2.6vh),26px);color:var(--dim);font-weight:600;margin-top:6px}
-.gpscol{background:none;border:0;padding:0;min-height:0;color:inherit;font:inherit}
-.mpg{display:flex;flex-direction:column;justify-content:center;padding:16px 20px}
-.mpg .big{display:flex;align-items:baseline;gap:10px;margin:4px 0 12px}
-.mpg .big .num{font-size:clamp(60px,min(13vw,13vh),160px);font-weight:700;color:var(--red);text-shadow:0 0 24px #ff334466}
-.mpg .big span:last-child{color:var(--dim);font-size:22px;font-weight:600}
-.bar{height:20px;border-radius:10px;background:var(--track);overflow:hidden;position:relative}
-.fill{height:100%;width:0;border-radius:inherit;background:var(--red);transition:width .4s ease,background .4s}
-.avgmark{position:absolute;top:0;bottom:0;width:3px;background:#fff;border-radius:2px;left:0;transition:left .4s;opacity:0}
-.scale{display:flex;justify-content:space-between;color:var(--dim);font-size:13px;margin-top:6px}
-@media(orientation:portrait){.main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.15fr) minmax(0,1fr)}.speed .num{font-size:clamp(60px,min(26vw,12vh),240px)}.mpg{padding:12px 18px}.mpg .big{margin:0 0 8px}.mpg .big .num{font-size:clamp(48px,min(16vw,9vh),150px)}.app{gap:8px}.minis{gap:8px}.mini{padding:8px 14px}.top button{padding:0 12px}}
-</style>
-<div class="main">
-  <div class="card speed">
-    <div class="pair">
-      <div><div class="num" id="spd">0</div><div class="unit">mph · truck</div></div>
-      <div class="sep"></div>
-      <button class="gpscol" id="gpsCol"><div class="num" id="gpsNum">—</div><div class="unit" id="gpsUnit">tap for GPS</div></button>
-    </div>
-  </div>
-  <div class="card mpg">
-    <div class="lbl">Instant fuel economy</div>
-    <div class="big"><span class="num" id="mpg">—</span><span>mpg</span></div>
-    <div class="bar"><div class="fill" id="fill"></div><div class="avgmark" id="avgmark"></div></div>
-    <div class="scale"><span>0</span><span>10</span><span>20</span><span>30+</span></div>
-  </div>
-</div>
-
-<style>
-.minis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.mini{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 16px;border-radius:14px}
-.mini .num{font-size:clamp(26px,min(4vw,4vh),40px);font-weight:600}
-.mini .num small{font-size:.5em;color:var(--dim);margin-left:3px}
-.mini .bar{height:10px}
-.mini .fill{background:var(--rose)}
-@media(max-width:600px){.mini{grid-template-columns:auto minmax(0,1fr);gap:6px 12px}.mini .bar{grid-column:1/-1;order:3}}
-</style>
-<div class="minis">
-  <div class="card mini"><div class="lbl">Engine temp</div><div class="bar"><div class="fill" id="tmpFill"></div></div><div class="num"><span id="tmp">—</span><small>°F</small></div></div>
-  <div class="card mini"><div class="lbl">RPM</div><div class="bar"><div class="fill" id="rpmFill"></div></div><div class="num"><span id="rpm">—</span></div></div>
-</div>
-
-<style>
-.trips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.trip{padding:12px 14px}
-.trip header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
-.trip h2{margin:0;font-size:16px;font-weight:600}
-.trip h2 span{color:var(--dim);font-weight:500;font-size:13px;margin-left:6px}
-.trip header button{min-height:36px;padding:0 12px;font-size:13px;background:var(--track);color:var(--dim)}
-.trip header button.armed{background:#c8102e;color:#fff;border-color:#e0283f}
-.tstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.tstats .num{font-size:clamp(24px,min(5.4vw,4.4vh),44px);font-weight:600}
-.tstats .num small{font-size:.48em;color:var(--dim);margin-left:2px}
-.tstats .lbl{font-size:12px;margin-top:4px}
-.trip.tank{border-color:#5a1820}
-.msg{font-size:15px;font-weight:600;color:var(--ink);padding:0 4px}
-.msg:empty{display:none}
-@media(orientation:portrait){.trips{grid-template-columns:minmax(0,1fr);gap:8px}.trip{padding:8px 14px}.trip header{margin-bottom:2px}.tstats .num{font-size:clamp(24px,7vw,36px)}}
-/* short landscape screens (phones turned sideways) */
-@media(orientation:landscape) and (max-height:520px){
-  .app{gap:6px;padding-top:max(6px,env(safe-area-inset-top));padding-bottom:max(6px,env(safe-area-inset-bottom))}
-  .top button,.stat{min-height:36px}
-  .speed,.mpg{padding:8px 14px}
-  .mpg .big{margin:0 0 8px}.scale{margin-top:3px;font-size:12px}
-  .minis,.trips{gap:6px}.mini{padding:6px 12px}
-  .trip{padding:6px 12px}.trip header{margin-bottom:2px}.trip header button{min-height:30px}
-  .tstats .lbl{margin-top:1px}
-  .speed .num{font-size:clamp(72px,min(13vw,30vh),240px)}.mpg .big .num{font-size:clamp(56px,min(11vw,22vh),160px)}
+.cluster{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.45fr) minmax(0,1fr);align-items:center;gap:clamp(4px,1.5vw,18px);min-height:0}
+.g{position:relative;width:100%;height:100%;min-height:0;display:grid;place-items:center}
+.g svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.g .read{position:relative;text-align:center;margin-top:6%}
+.g .read .num{font-weight:700}
+.g .read .u{color:var(--dim);font-weight:600;font-size:clamp(13px,2.2vh,18px);margin-top:4px}
+.g.side .read .num{font-size:clamp(34px,min(6vw,13vh),72px)}
+.g.mid .read .num{font-size:clamp(70px,min(14vw,30vh),190px);text-shadow:0 0 34px #ff2d3f33}
+.g.mpgg .read .num{color:var(--red);text-shadow:0 0 20px #ff2d3f55}
+.src{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;font-size:.8em;background:var(--track);color:var(--dim)}
+.trk{fill:none;stroke:var(--track);stroke-linecap:round}
+.val{fill:none;stroke-linecap:round;transition:stroke-dashoffset .25s linear,stroke .4s}
+.tick{stroke:#6b2a31}.tick.maj{stroke:#c9969b}.tick.red{stroke:var(--red)}
+.tlab{fill:var(--dim);font:600 11px "Barlow Condensed",system-ui,sans-serif;text-anchor:middle;dominant-baseline:middle}
+.mark{fill:#fff;transition:transform .4s}
+@media(orientation:portrait){
+  .cluster{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1.3fr) minmax(0,1fr)}
+  .g.mid{grid-column:1/-1;grid-row:1}
+  .g.mid .read .num{font-size:clamp(70px,min(24vw,13vh),190px)}
+  .g.side .read .num{font-size:clamp(30px,min(9vw,6vh),64px)}
 }
 </style>
-<div class="trips">
-  <section class="card trip tank">
-    <header><h2>Tank<span id="tankSince"></span></h2><button id="rTank">Filled up</button></header>
-    <div class="tstats">
-      <div><div class="num"><span id="kAvg">—</span><small>mpg</small></div><div class="lbl">Average</div></div>
-      <div><div class="num"><span id="kMi">0</span><small>mi</small></div><div class="lbl">Distance</div></div>
-      <div><div class="num"><span id="kGal">0.0</span><small>gal</small></div><div class="lbl">Fuel used</div></div>
-    </div>
-  </section>
-  <section class="card trip">
-    <header><h2>This drive</h2><button id="rDrive">New drive</button></header>
-    <div class="tstats">
-      <div><div class="num"><span id="dAvg">—</span><small>mpg</small></div><div class="lbl">Average</div></div>
-      <div><div class="num"><span id="dMi">0.0</span><small>mi</small></div><div class="lbl">Distance</div></div>
-      <div><div class="num"><span id="dTime">0:00</span></div><div class="lbl">Drive time</div></div>
-    </div>
-  </section>
+<div class="cluster">
+  <div class="g side" id="gRpm"><div class="read"><div class="num" id="rpm">—</div><div class="u">rpm</div></div></div>
+  <div class="g mid" id="gSpd"><div class="read"><div class="num" id="spd">0</div><div class="u">mph<span class="src" id="src">truck</span></div></div></div>
+  <div class="g side mpgg" id="gMpg"><div class="read"><div class="num" id="mpg">—</div><div class="u">mpg</div></div></div>
 </div>
-<div class="msg" id="msg"></div>
+
+<style>
+.strip{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr) minmax(0,1.2fr);gap:8px}
+.cell{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:7px 12px;box-shadow:inset 0 1px 0 #3d1117}
+.cell h2{font-size:13px;font-weight:600;color:var(--dim);margin-bottom:3px}
+.cell h2 b{color:var(--ink);font-weight:600;margin-right:6px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.three .num,.tempv{font-size:clamp(22px,min(3.4vw,7.5vh),36px);font-weight:600}
+.three small,.tempv small{font-size:.5em;color:var(--dim);margin-left:2px}
+.temp{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px 10px}
+.temp h2{grid-column:1/-1}
+.tbar{height:9px;border-radius:5px;background:var(--track);position:relative}
+.tbar i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:inherit;background:var(--good);transition:width .6s,background .6s}
+.tbar::after{content:"C            H";position:absolute;inset:12px 0 auto;font:600 10px Barlow,sans-serif;color:var(--dim);display:flex;justify-content:space-between;white-space:pre}
+@media(orientation:portrait){.strip{grid-template-columns:minmax(0,1fr)}.cell{padding:8px 14px}.three .num,.tempv{font-size:clamp(24px,7vw,34px)}}
+</style>
+<div class="strip">
+  <div class="cell temp"><h2>Engine temp</h2><div class="num tempv"><span id="tmp">—</span><small>°F</small></div><div class="tbar"><i id="tmpBar"></i></div></div>
+  <div class="cell"><h2><b>Tank</b><span id="tankSince"></span></h2><div class="three">
+    <div class="num"><span id="kAvg">—</span><small>mpg</small></div><div class="num"><span id="kMi">0</span><small>mi</small></div><div class="num"><span id="kGal">0.0</span><small>gal</small></div></div></div>
+  <div class="cell"><h2><b>This drive</b></h2><div class="three">
+    <div class="num"><span id="dAvg">—</span><small>mpg</small></div><div class="num"><span id="dMi">0.0</span><small>mi</small></div><div class="num"><span id="dTime">0:00</span></div></div></div>
 </div>
+</div>
+
+<style>
+.sheet{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translate(-50%,-130%);width:min(560px,calc(100% - 24px));background:#1b0709ee;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:20px;padding:14px;box-shadow:0 20px 60px #000a;transition:transform .3s ease;z-index:5}
+.sheet.open{transform:translate(-50%,0)}
+.sheet .row{display:flex;flex-wrap:wrap;gap:8px}
+.sheet .go{background:#c8102e;color:#fff;border-color:#e0283f}
+.sheet .armed{background:#c8102e;color:#fff}
+.sheet p{color:var(--dim);font-size:14px;margin-top:10px}
+.toast{position:fixed;left:50%;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 70px);transform:translateX(-50%);max-width:min(620px,calc(100% - 32px));background:#1b0709f2;border:1px solid var(--line);border-radius:14px;padding:10px 16px;font-weight:600;font-size:15px;text-align:center;z-index:4;opacity:0;pointer-events:none;transition:opacity .3s}
+.toast.show{opacity:1}
+</style>
+<div class="sheet" id="sheet">
+  <div class="row">
+    <button class="go" id="bConnect">Connect</button>
+    <button id="bDemo">Demo</button>
+    <button id="rTank">Filled up</button>
+    <button id="rDrive">New drive</button>
+    <button id="bFull">Full screen</button>
+    <button id="bClose">Close</button>
+  </div>
+  <p id="msg">Tap the status line any time to open these controls.</p>
+</div>
+<div class="toast" id="toast"></div>
 
 <script>
 {
 const $=id=>document.getElementById(id);
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const G_PER_GAL=14.7*2801;          // stoich AFR x grams of gasoline per gallon
+const NEW_DRIVE_GAP=30*60*1000;     // reconnecting after 30 min off starts a new drive
 const full=u=>typeof u==='number'?'0000'+u.toString(16).padStart(4,'0')+'-0000-1000-8000-00805f9b34fb':u;
 const SERVICES=[0xfff0,0xffe0,0x18f0,'e7810a71-73ae-499d-8c15-faa9aef0c3f2','6e400001-b5a3-f393-e0a9-e50e24dcca9e'].map(full);
 const NAMES=['OBD','obd','Obd','V-LINK','Vlink','vLink','IOS','iOS','Android','VEEPEAK','Veepeak','iCar','ELM','Viecar','KONNWEI','Carista','BLE'];
 const errText=e=>{if(!e)return 'no details';if(e.name||e.message)return (e.name||'Error')+': '+(e.message||'');if(typeof e==='string')return e;try{return JSON.stringify(e)}catch(x){return String(e)}};
-const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const G_PER_GAL=14.7*2801; // stoich AFR x grams of gasoline per gallon
-const NEW_DRIVE_GAP=30*60*1000; // reconnecting after 30 min off starts a new drive
-let dev=null,rx=null,tx=null,buf='',pending=null,running=false,demo=false,wake=null;
+
+// ---------- arc gauges ----------
+const NS='http://www.w3.org/2000/svg';
+const A0=150,SWEEP=240; // start angle (deg, 0 = right, clockwise) and sweep
+const pt=(r,a)=>{const t=a*Math.PI/180;return[100+r*Math.cos(t),104+r*Math.sin(t)]};
+const arcPath=(r,a,b)=>{const[x0,y0]=pt(r,a),[x1,y1]=pt(r,b);return`M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${b-a>180?1:0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`};
+function gauge(host,o){
+  const r=o.r||86,w=o.w||9,svg=document.createElementNS(NS,'svg');
+  svg.setAttribute('viewBox','0 0 200 200');
+  let h=`<path class="trk" d="${arcPath(r,A0,A0+SWEEP)}" stroke-width="${w}"/>`;
+  if(o.redFrom!=null){const a=A0+SWEEP*(o.redFrom-o.min)/(o.max-o.min);h+=`<path d="${arcPath(r+w/2+3,a,A0+SWEEP)}" fill="none" stroke="#ff2d3f" stroke-width="2.5" opacity=".8"/>`}
+  for(let v=o.min;v<=o.max+1e-9;v+=o.minor){
+    const a=A0+SWEEP*(v-o.min)/(o.max-o.min),maj=Math.abs(v/o.major-Math.round(v/o.major))<1e-6;
+    const[x0,y0]=pt(r-w/2-3,a),[x1,y1]=pt(r-w/2-(maj?12:7),a);
+    h+=`<line class="tick${maj?' maj':''}${o.redFrom!=null&&v>=o.redFrom?' red':''}" x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke-width="${maj?2:1.2}"/>`;
+    if(maj&&o.labels!==false){const[lx,ly]=pt(r-w/2-22,a);h+=`<text class="tlab" x="${lx}" y="${ly}">${o.fmt?o.fmt(v):v}</text>`}
+  }
+  h+=`<path class="val" d="${arcPath(r,A0,A0+SWEEP)}" stroke-width="${w}" pathLength="1000" stroke-dasharray="1000" stroke-dashoffset="1000" stroke="${o.color||'#ff2d3f'}"/>`;
+  if(o.marker)h+=`<g class="mark" style="transform-origin:100px 104px"><path d="M${100+r+w/2+2} 104l8 -5v10z" transform="rotate(${A0} 100 104)"/></g>`;
+  svg.innerHTML=h;host.prepend(svg);
+  const val=svg.querySelector('.val'),mk=svg.querySelector('.mark');
+  const frac=v=>Math.max(0,Math.min(1,(v-o.min)/(o.max-o.min)));
+  return{
+    set(v,color){val.setAttribute('stroke-dashoffset',String(1000-1000*frac(v==null?o.min:v)));if(color)val.setAttribute('stroke',color)},
+    mark(v){if(!mk)return;mk.style.opacity=v==null?0:1;mk.style.transform=`rotate(${SWEEP*frac(v||0)}deg)`}
+  };
+}
+const G={
+  rpm:gauge($('gRpm'),{min:0,max:6000,major:1000,minor:500,redFrom:5000,fmt:v=>v/1000,color:'#f3b9bf'}),
+  spd:gauge($('gSpd'),{min:0,max:100,major:20,minor:5,w:10,color:'#ff2d3f'}),
+  mpg:gauge($('gMpg'),{min:0,max:30,major:10,minor:2.5,marker:true,color:'#3ddc84'})
+};
+
+// ---------- state + storage ----------
+let dev=null,rx=null,tx=null,buf='',pending=null,running=false,demo=false;
 const blank=()=>({mi:0,gal:0,sec:0});
 let T={tank:{...blank(),start:Date.now()},drive:blank(),last:0};
-let hist=[]; // recent [miles,gal] for smoothing
-
-// ---------- storage ----------
+let hist=[];
+const S={obd:null,gps:null,gpsTs:0,rpm:null,temp:null,inst:null,shown:0};
 try{
   const s=JSON.parse(localStorage.getItem('truckTrips')||'null');
   if(s&&s.tank&&s.drive)T=s;
@@ -175,10 +177,23 @@ try{
 }catch(e){}
 const save=()=>{if(demo)return;try{T.last=Date.now();localStorage.setItem('truckTrips',JSON.stringify(T))}catch(e){}};
 
-function setStatus(text,cls){$('status').textContent=text;$('dot').className='dot '+(cls||'')}
-function note(t){$('msg').textContent=t}
+// ---------- status, controls, messages ----------
+let toastT=null;
+function setStatus(t,c){$('status').textContent=t;$('dot').className='dot '+(c||'')}
+function note(t,ms=6000){$('msg').textContent=t||'Tap the status line any time to open these controls.';const el=$('toast');if(!t){el.classList.remove('show');return}el.textContent=t;el.classList.add('show');clearTimeout(toastT);if(ms)toastT=setTimeout(()=>el.classList.remove('show'),ms)}
+const sheet=(open)=>$('sheet').classList.toggle('open',open);
+$('stat').onclick=()=>sheet(!$('sheet').classList.contains('open'));
+$('bClose').onclick=()=>sheet(false);
 if(!document.fullscreenEnabled&&!document.webkitFullscreenEnabled)$('bFull').style.display='none';
-if(IOS)note('Open this page in Bluefy, close OBD Fusion, then tap Connect. Turn the phone sideways for the widest view.');
+const tick=()=>{$('clock').textContent=new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})};tick();setInterval(tick,15000);
+
+// ---------- speed blending: truck + GPS averaged when both are fresh ----------
+function speedNow(){
+  const gOk=S.gps!=null&&Date.now()-S.gpsTs<3000;
+  if(S.obd==null)return{v:gOk?S.gps:null,src:gOk?'GPS':'—'};
+  if(gOk&&(S.obd>=3||S.gps>=3))return{v:(S.obd+S.gps)/2,src:'avg'};
+  return{v:S.obd,src:'truck'};
+}
 
 // ---------- rendering ----------
 const fmtTime=s=>{const m=Math.floor(s/60);return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')};
@@ -191,83 +206,58 @@ function renderTrips(){
   $('dAvg').textContent=d?d.toFixed(1):'—';
   $('dMi').textContent=T.drive.mi.toFixed(1);
   $('dTime').textContent=fmtTime(T.drive.sec);
-  const am=$('avgmark');am.style.opacity=d?1:0;am.style.left=d?'calc('+Math.min(d/30,1)*100+'% - 3px)':'0';
-  const st=T.tank.start?new Date(T.tank.start):null;
-  $('tankSince').textContent=st?'since '+st.toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
+  $('tankSince').textContent=T.tank.start?'since '+new Date(T.tank.start).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
+  G.mpg.mark(d);
 }
-function render(mph,inst){
-  $('spd').textContent=Math.round(mph);
-  obdMph=mph;renderGps();
-  if(inst===null){$('mpg').textContent=mph<1?'Idle':'—';$('fill').style.width='0'}
-  else{
-    const v=Math.min(inst,99);
-    $('mpg').textContent=v>=10?Math.round(v):v.toFixed(1);
-    const f=$('fill');f.style.width=Math.min(v/30,1)*100+'%';
-    f.style.background=v<10?'var(--bad)':v<17?'var(--warn)':'var(--good)';
-  }
+function renderSlow(){ // rpm, mpg, temp: on each new reading
+  $('rpm').textContent=S.rpm==null?'—':Math.round(S.rpm/50)*50;
+  G.rpm.set(S.rpm,S.rpm>4800?'#ff2d3f':'#f3b9bf');
+  const sp=speedNow().v;
+  if(S.inst==null){$('mpg').textContent=sp!=null&&sp<1?'Idle':'—';G.mpg.set(0)}
+  else{const v=Math.min(S.inst,99);$('mpg').textContent=v>=10?Math.round(v):v.toFixed(1);G.mpg.set(v,v<10?'#ff7a2e':v<17?'#ffb020':'#3ddc84')}
+  const t=S.temp;$('tmp').textContent=t==null?'—':Math.round(t);
+  const b=$('tmpBar');b.style.width=t==null?'0':Math.max(0,Math.min((t-100)/160,1))*100+'%';
+  b.style.background=t>=235?'var(--red)':t<160?'#5aa9ff':'var(--good)';
   renderTrips();
 }
+// speed eases toward the newest blended value every frame so it moves like a needle
+function frame(){
+  const {v,src}=speedNow();const target=v==null?0:v;
+  S.shown+=(target-S.shown)*0.22;if(Math.abs(target-S.shown)<0.05)S.shown=target;
+  $('spd').textContent=v==null?'—':Math.round(S.shown);$('src').textContent=src;
+  G.spd.set(S.shown);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
 
-// ---------- GPS speed ----------
-let gpsMph=null,gpsWatch=null,obdMph=null;
-const gpsLabel=t=>{$('gpsUnit').textContent=t};
-function renderGps(){
-  $('gpsNum').textContent=gpsMph==null?(gpsWatch!==null?'0':'—'):Math.round(gpsMph);
-  if(gpsMph!=null||demo)gpsLabel('mph · GPS');
-}
-function startGps(){
-  if(gpsWatch!==null||demo)return;
-  if(!('geolocation' in navigator)){gpsLabel('no GPS here');return}
-  try{
-    gpsWatch=navigator.geolocation.watchPosition(p=>{
-      const s=p.coords.speed;gpsMph=(s==null||isNaN(s))?null:s*2.23694;
-      gpsLabel('mph · GPS');renderGps();
-    },e=>{gpsWatch=null;gpsMph=null;gpsLabel(e.code===1?'GPS blocked':'no GPS here')},
-    {enableHighAccuracy:true,maximumAge:0,timeout:20000});
-    gpsLabel('finding GPS…');renderGps();
-  }catch(e){gpsLabel('no GPS here')}
-}
-
-function renderRpm(r){
-  $('rpm').textContent=r==null?'—':Math.round(r/50)*50;
-  const f=$('rpmFill');f.style.width=r==null?'0':Math.min(r/6000,1)*100+'%';
-  f.style.background=r>4800?'var(--red)':'var(--rose)';
-}
-function renderTemp(t){ // °F
-  $('tmp').textContent=t==null?'—':Math.round(t);
-  const f=$('tmpFill');f.style.width=t==null?'0':Math.max(0,Math.min((t-100)/160,1))*100+'%'; // 100–260°F scale
-  f.style.background=t>=235?'var(--red)':t<160?'#5aa9ff':'var(--good)';
-  if(t>=235){note('Engine temp is high: '+Math.round(t)+'°F.');document.body.classList.remove('clean')}
-}
-
-// one reading: speed in mph, MAF in g/s, dt in seconds
-function step(mph,maf,dt){
-  const dMi=mph*dt/3600, dGal=maf/G_PER_GAL*dt;
+// one reading: dt seconds, MAF g/s
+function step(maf,dt){
+  const sp=speedNow().v||0;
+  const dMi=sp*dt/3600,dGal=(maf||0)/G_PER_GAL*dt;
   for(const t of [T.tank,T.drive]){t.mi+=dMi;t.gal+=dGal;t.sec+=dt}
-  hist.push([dMi,dGal]);if(hist.length>6)hist.shift();
-  let inst=null;
-  if(mph>=1&&maf>0){const s=hist.reduce((a,b)=>[a[0]+b[0],a[1]+b[1]],[0,0]);inst=s[1]>0?s[0]/s[1]:null}
-  render(mph,inst);
+  hist.push([dMi,dGal]);if(hist.length>8)hist.shift();
+  S.inst=null;
+  if(sp>=1&&maf>0){const s=hist.reduce((a,b)=>[a[0]+b[0],a[1]+b[1]],[0,0]);S.inst=s[1]>0?s[0]/s[1]:null}
+  if(S.temp>=235)note('Engine temp is high: '+Math.round(S.temp)+'°F',0);
+  renderSlow();
 }
 
-// ---------- Bluetooth / ELM327 ----------
-async function pickDevice(){
-  try{return await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:SERVICES})}
-  catch(e1){
-    if(e1&&e1.name==='NotFoundError')throw e1;
-    note('First try failed ('+errText(e1)+'). Trying again by name…');
-    try{return await navigator.bluetooth.requestDevice({filters:NAMES.map(n=>({namePrefix:n})),optionalServices:SERVICES})}
-    catch(e2){
-      try{return await navigator.bluetooth.requestDevice({acceptAllDevices:true})}
-      catch(e3){throw {name:'Bluefy refused',message:'1) '+errText(e1)+' 2) '+errText(e2)+' 3) '+errText(e3)}}
-    }
-  }
+// ---------- GPS ----------
+let gpsWatch=null;
+function startGps(){
+  if(gpsWatch!==null||!('geolocation' in navigator))return;
+  try{gpsWatch=navigator.geolocation.watchPosition(p=>{
+      const s=p.coords.speed;if(s!=null&&!isNaN(s)&&s>=0){S.gps=s*2.23694;S.gpsTs=Date.now()}
+    },e=>{gpsWatch=null;if(e.code===1)note('GPS is blocked. Allow location for Bluefy to average GPS with the truck speed.')},
+    {enableHighAccuracy:true,maximumAge:0,timeout:20000})}catch(e){}
 }
+
+// ---------- ELM327 over Bluetooth LE ----------
 function onData(e){
   buf+=new TextDecoder().decode(e.target.value);
   if(buf.includes('>')&&pending){const r=buf;buf='';const p=pending;pending=null;p(r)}
 }
-async function send(cmd,ms=3000){
+async function send(cmd,ms=2500){
   buf='';
   const data=new TextEncoder().encode(cmd+'\r');
   const res=new Promise(ok=>{pending=ok;setTimeout(()=>{if(pending===ok){pending=null;ok('TIMEOUT')}},ms)});
@@ -275,123 +265,164 @@ async function send(cmd,ms=3000){
   else await tx.writeValue(data);
   return res;
 }
-function parse(r,pid,n){
-  const c=r.replace(/[\s>]/g,'').toUpperCase();
-  const i=c.indexOf('41'+pid);
-  if(i<0)return null;
-  const b=[];for(let k=0;k<n;k++){const v=parseInt(c.substr(i+4+k*2,2),16);if(isNaN(v))return null;b.push(v)}
-  return b;
+const LEN={'05':1,'0C':2,'0D':1,'10':2};
+// reads single or multi-PID replies, including multi-frame CAN lines like "0: 41 0C ..."
+function parseMulti(r){
+  const out={};
+  const hex=r.split(/[\r\n]+/).map(l=>l.replace(/\s/g,'').toUpperCase()).filter(l=>l&&!/^[0-9A-F]{3}$/.test(l)).map(l=>l.replace(/^[0-9A-F]:/,'')).join('').replace(/[^0-9A-F]/g,'');
+  let i=hex.indexOf('41');
+  while(i>=0&&i<hex.length){
+    const pid=hex.substr(i,2);
+    if(pid==='41'){i+=2;continue}
+    const n=LEN[pid];if(!n){i=hex.indexOf('41',i+2);continue}
+    const b=[];for(let k=0;k<n;k++){const v=parseInt(hex.substr(i+2+k*2,2),16);if(isNaN(v))break;b.push(v)}
+    if(b.length===n)out[pid]=b;
+    i+=2+n*2;
+  }
+  return out;
 }
-
-async function connect(){
-  stopDemo();
-  setStatus('Opening Bluetooth…','wait');note('');
-  const framed=(()=>{try{return window.self!==window.top}catch(e){return true}})();
-  if(!navigator.bluetooth){setStatus('No Bluetooth here','err');note((IOS?'This iPhone browser can\'t use Bluetooth. Open your GitHub link in the Bluefy app.':'This browser can\'t reach Bluetooth. Open the dashboard file directly in Chrome on Android.')+(framed?' The Claude link can\'t do Bluetooth; use your own copy.':''));return}
-  try{
-    setStatus('Pick your adapter…','wait');
-    dev=await pickDevice();
-    dev.addEventListener('gattserverdisconnected',()=>{running=false;setStatus('Disconnected · tap for controls','err');document.body.classList.remove('clean');save()});
-    setStatus('Connecting…','wait');
-    const gatt=await dev.gatt.connect();
-    const svcs=await gatt.getPrimaryServices();
-    const pairs=[];
-    const rank=s=>{const i=SERVICES.indexOf(s.uuid);return i<0?99:i};
-    for(const s of [...svcs].sort((a,b)=>rank(a)-rank(b))){
-      let chars=[];try{chars=await s.getCharacteristics()}catch(e){continue}
-      const ns=chars.filter(c=>c.properties.notify||c.properties.indicate);
-      const ws=chars.filter(c=>c.properties.write||c.properties.writeWithoutResponse);
-      for(const n of ns)for(const w of ws)pairs.push([n,w,s.uuid]);
-    }
-    if(!pairs.length){setStatus('Adapter not recognized','err');note('Connected, but found no data channel on "'+(dev.name||'adapter')+'". Tell Claude this name.');return}
-    setStatus('Setting up adapter…','wait');
-    let hello='';rx=tx=null;
-    for(const [n,w] of pairs){
-      try{await n.startNotifications()}catch(e){continue}
-      n.addEventListener('characteristicvaluechanged',onData);
-      rx=n;tx=w;
-      hello=await send('ATZ',4000);
-      if(hello==='TIMEOUT')hello=await send('ATI',2500);
-      if(hello!=='TIMEOUT')break;
-      n.removeEventListener('characteristicvaluechanged',onData);
-      try{await n.stopNotifications()}catch(e){}
-      rx=tx=null;
-    }
-    if(!rx){setStatus('Adapter not answering','err');note('Connected to "'+(dev.name||'adapter')+'" but it never replied on any of '+pairs.length+' channels. Tell Claude this message.');return}
-    for(const c of ['ATE0','ATL0','ATS0','ATH0','ATSP0'])await send(c);
-    setStatus('Finding truck protocol…','wait');
-    const clean=t=>t.replace(/[\r\n>]+/g,' ').trim();
-    let r=await send('0100',15000);
-    if(!/41\s?00/i.test(r)){ // 2008 F-150 is CAN 11-bit 500k: force it
-      note('Auto-detect failed ('+clean(r)+'). Trying CAN directly…');
-      await send('ATSP6');
-      r=await send('0100',8000);
-    }
-    if(!/41\s?00/i.test(r)){setStatus('No response from truck','err');note('Adapter said "'+clean(hello)+'" then "'+clean(r)+'". Make sure the key is ON or the engine is running, then Connect again. If it repeats, send Claude this line.');return}
-    if(T.last&&Date.now()-T.last>NEW_DRIVE_GAP){T.drive=blank();hist=[];save()}
-    setStatus('Live · '+(dev.name||'OBD adapter'),'on');note('');
-    keepAwake();
-    setTimeout(()=>{if(running)document.body.classList.add('clean')},3000);
-    loop();
-  }catch(e){setStatus('Not connected','err');note(e&&e.name==='NotFoundError'?'No adapter picked (or the list was cancelled). Close OBD Fusion fully and try again.':e&&e.name==='SecurityError'?'Bluetooth was blocked by the browser. Open your own https link directly in Bluefy.':'Connection failed: '+errText(e))}
-}
-
-async function loop(){
-  running=true;let last=performance.now(),mafMiss=0,n=0,lastSave=Date.now();
-  while(running&&dev&&dev.gatt.connected){
-    if(n++%8===0){const t=parse(await send('0105'),'05',1);renderTemp(t?(t[0]-40)*9/5+32:null)}
-    const rp=parse(await send('010C'),'0C',2);renderRpm(rp?(rp[0]*256+rp[1])/4:null);
-    const s=parse(await send('010D'),'0D',1);
-    const m=parse(await send('0110'),'10',2);
-    const now=performance.now(),dt=Math.min((now-last)/1000,5);last=now;
-    if(!m){if(++mafMiss===5)note('Truck isn\'t reporting airflow (MAF), so MPG can\'t be calculated. Speed still works.')}else mafMiss=0;
-    if(s){step(s[0]*0.621371,m?(m[0]*256+m[1])/100:0,dt)}
-    if(Date.now()-lastSave>15000){save();lastSave=Date.now()}
+async function pickDevice(){
+  try{return await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:SERVICES})}
+  catch(e1){
+    if(e1&&e1.name==='NotFoundError')throw e1;
+    try{return await navigator.bluetooth.requestDevice({filters:NAMES.map(n=>({namePrefix:n})),optionalServices:SERVICES})}
+    catch(e2){try{return await navigator.bluetooth.requestDevice({acceptAllDevices:true})}
+      catch(e3){throw {name:'Bluefy refused',message:'1) '+errText(e1)+' 2) '+errText(e2)+' 3) '+errText(e3)}}}
   }
 }
 
-// ---------- Demo (uses a scratch copy so your real trips are untouched) ----------
-let demoT=null,dt0=0,saved=null;
+// ---------- connecting (manual + automatic) ----------
+let wantConnected=false,busy=false,autoTimer=null,tapToConnect=false,multi=true;
+const clean=t=>String(t).replace(/[\r\n>]+/g,' ').trim();
+const fail=(status,msg,retry)=>{const e=new Error(msg);e.status=status;e.retry=retry;return e};
+function rememberDevice(d){try{localStorage.setItem('truckDev',JSON.stringify({id:d.id,name:d.name||''}))}catch(e){}}
+function onDisc(){running=false;save();if(wantConnected){setStatus('Lost adapter · reconnecting…','wait');scheduleRetry(3000)}else setStatus('Disconnected · tap here','err')}
+function scheduleRetry(ms){clearTimeout(autoTimer);if(!wantConnected||!dev||running)return;autoTimer=setTimeout(()=>{if(!running&&!busy)setupDevice(dev).catch(handleFail)},ms)}
+function handleFail(e){
+  busy=false;
+  if(wantConnected&&dev){setStatus(e&&e.status||'Waiting for adapter…','wait');if(e&&e.message)$('msg').textContent=e.message;scheduleRetry(e&&e.retry||6000)}
+  else{setStatus('Not connected · tap here','err');note('Connection failed: '+errText(e))}
+}
+async function setupDevice(d){
+  if(busy||running)return;busy=true;dev=d;
+  if(!d._hooked){d.addEventListener('gattserverdisconnected',onDisc);d._hooked=true}
+  setStatus('Connecting to '+(d.name||'adapter')+'…','wait');
+  let gatt;
+  try{gatt=d.gatt.connected?d.gatt:await d.gatt.connect()}
+  catch(e){throw fail('Waiting for '+(d.name||'adapter')+'…','Adapter not in range yet. Retrying every few seconds. Is OBD Fusion closed?',5000)}
+  const svcs=await gatt.getPrimaryServices();
+  const pairs=[],rank=s=>{const i=SERVICES.indexOf(s.uuid);return i<0?99:i};
+  for(const s of [...svcs].sort((a,b)=>rank(a)-rank(b))){
+    let chars=[];try{chars=await s.getCharacteristics()}catch(e){continue}
+    const ns=chars.filter(c=>c.properties.notify||c.properties.indicate),ws=chars.filter(c=>c.properties.write||c.properties.writeWithoutResponse);
+    for(const n of ns)for(const w of ws)pairs.push([n,w]);
+  }
+  if(!pairs.length){wantConnected=false;throw fail('Adapter not recognized','Found no data channel on "'+(d.name||'adapter')+'". Tell Claude this name.')}
+  setStatus('Setting up adapter…','wait');
+  let hello='';rx=tx=null;
+  for(const [n,w] of pairs){
+    try{await n.startNotifications()}catch(e){continue}
+    n.removeEventListener('characteristicvaluechanged',onData);n.addEventListener('characteristicvaluechanged',onData);
+    rx=n;tx=w;
+    hello=await send('ATZ',4000);if(hello==='TIMEOUT')hello=await send('ATI',2500);
+    if(hello!=='TIMEOUT')break;
+    n.removeEventListener('characteristicvaluechanged',onData);try{await n.stopNotifications()}catch(e){}
+    rx=tx=null;
+  }
+  if(!rx)throw fail('Adapter not answering','"'+(d.name||'adapter')+'" never replied. Retrying…',8000);
+  for(const c of ['ATE0','ATL0','ATS0','ATH0','ATAT2','ATSP0'])await send(c);
+  setStatus('Waiting for truck…','wait');
+  let r=await send('0100',15000);
+  if(!/41\s?00/i.test(r)){await send('ATSP6');r=await send('0100',8000)} // 2008 F-150: CAN 11-bit 500k
+  if(!/41\s?00/i.test(r))throw fail('Waiting for truck · start engine','Adapter is ready, truck isn\'t answering yet ("'+clean(r)+'"). It connects by itself once the engine runs.',10000);
+  // can the truck answer several readings in one request? (much faster updates)
+  const test=parseMulti(await send('010C0D10',3000));multi=!!(test['0C']&&test['0D']);
+  rememberDevice(d);
+  if(T.last&&Date.now()-T.last>NEW_DRIVE_GAP){T.drive=blank();hist=[];save()}
+  setStatus('Live · '+(d.name||'OBD'),'on');note('');sheet(false);
+  busy=false;keepAwake();loop();
+}
+async function connect(){
+  stopDemo();tapToConnect=false;
+  if(!navigator.bluetooth){setStatus('No Bluetooth here','err');note(IOS?'Open your GitHub link in the Bluefy app to connect.':'Open this page in Chrome on Android to connect.');return}
+  if(running)return;
+  try{setStatus('Pick your adapter…','wait');const d=await pickDevice();wantConnected=true;busy=false;await setupDevice(d)}
+  catch(e){
+    if(!dev||!wantConnected){busy=false;setStatus('Not connected · tap here','err');note(e&&e.name==='NotFoundError'?'No adapter picked. Close OBD Fusion fully and try again.':'Connection failed: '+errText(e))}
+    else handleFail(e);
+  }
+}
+async function autoStart(){
+  let saved=null;try{saved=JSON.parse(localStorage.getItem('truckDev')||'null')}catch(e){}
+  startGps();
+  if(!saved||!navigator.bluetooth){sheet(true);return}
+  if(navigator.bluetooth.getDevices){
+    try{const list=await navigator.bluetooth.getDevices();
+      const d=list.find(x=>x.id===saved.id)||list.find(x=>saved.name&&x.name===saved.name);
+      if(d){wantConnected=true;dev=d;setStatus('Looking for '+(d.name||'adapter')+'…','wait');scheduleRetry(300);return}}catch(e){}
+  }
+  tapToConnect=true;setStatus('Tap anywhere to connect · '+(saved.name||'adapter'),'wait');
+}
+
+// ---------- polling loop ----------
+async function loop(){
+  running=true;let last=performance.now(),mafMiss=0,n=0,lastSave=Date.now();
+  try{while(running&&dev&&dev.gatt.connected){
+    const wantTemp=n++%10===0;let v;
+    if(multi){
+      v=parseMulti(await send(wantTemp?'010C0D1005':'010C0D10'));
+      if(!v['0D']&&!v['0C']){multi=false;continue}
+    }else{
+      v={};
+      for(const p of (wantTemp?['0C','0D','10','05']:['0C','0D','10']))Object.assign(v,parseMulti(await send('01'+p)));
+    }
+    if(v['05'])S.temp=(v['05'][0]-40)*9/5+32;
+    S.rpm=v['0C']?(v['0C'][0]*256+v['0C'][1])/4:S.rpm;
+    if(v['0D'])S.obd=v['0D'][0]*0.621371;
+    const maf=v['10']?(v['10'][0]*256+v['10'][1])/100:null;
+    if(maf==null){if(++mafMiss===5)note('Truck isn\'t reporting airflow (MAF), so MPG can\'t be calculated.')}else mafMiss=0;
+    const now=performance.now(),dt=Math.min((now-last)/1000,5);last=now;
+    step(maf,dt);
+    if(Date.now()-lastSave>15000){save();lastSave=Date.now()}
+  }}catch(e){}
+  running=false;save();
+  if(wantConnected&&dev&&!dev.gatt.connected){setStatus('Lost adapter · reconnecting…','wait');scheduleRetry(3000)}
+}
+
+// ---------- demo (scratch copy; real trips untouched) ----------
+let demoT=null,t0=0,saved=null;
 function startDemo(){
-  if(running)return;saved=JSON.stringify(T);demo=true;$('bDemo').textContent='Stop demo';setStatus('Demo · sample data','wait');
+  if(running)return;wantConnected=false;clearTimeout(autoTimer);tapToConnect=false;
+  saved=JSON.stringify(T);demo=true;$('bDemo').textContent='Stop demo';setStatus('Demo · sample data','wait');sheet(false);
   T={tank:{mi:212.4,gal:13.1,sec:0,start:Date.now()-5*864e5},drive:blank(),last:0};hist=[];
-  dt0=0;demoT=setInterval(()=>{dt0+=0.5;
-    const mph=Math.max(0,45+22*Math.sin(dt0/9)+6*Math.sin(dt0/2.3));
-    const maf=mph<1?3:2.5+mph*0.17+Math.max(0,9*Math.cos(dt0/9));
-    if(gpsWatch===null)gpsMph=mph>1?mph*0.97:0;
-    renderRpm(mph<1?700:900+mph*32+Math.max(0,400*Math.cos(dt0/9)));
-    renderTemp(Math.min(198,120+dt0*2)+2*Math.sin(dt0/5));
-    step(mph,maf,0.5*20)},500); // demo runs 20x faster so the trips move
+  t0=0;demoT=setInterval(()=>{t0+=0.4;
+    const mph=Math.max(0,45+22*Math.sin(t0/9)+6*Math.sin(t0/2.3));
+    S.obd=mph;S.gps=mph>1?mph*0.97+Math.sin(t0)*0.6:0;S.gpsTs=Date.now();
+    S.rpm=mph<1?700:900+mph*30+Math.max(0,500*Math.cos(t0/9));
+    S.temp=Math.min(198,140+t0*3)+2*Math.sin(t0/5);
+    step(mph<1?3:2.2+mph*0.12+Math.max(0,8*Math.cos(t0/9)),0.4*20)},400);
 }
 function stopDemo(){
   if(!demo)return;clearInterval(demoT);demo=false;T=JSON.parse(saved);hist=[];
-  $('bDemo').textContent='Demo';setStatus('Not connected');
-  if(gpsWatch===null){gpsMph=null;gpsLabel('tap for GPS');$('gpsNum').textContent='—'}
-  render(0,null);renderRpm(null);renderTemp(null);
+  Object.assign(S,{obd:null,gps:null,gpsTs:0,rpm:null,temp:null,inst:null});
+  $('bDemo').textContent='Demo';setStatus('Not connected · tap here');renderSlow();
 }
 
 // ---------- controls ----------
+let wake=null;
 async function keepAwake(){try{if('wakeLock' in navigator)wake=await navigator.wakeLock.request('screen')}catch(e){}}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(running||demo))keepAwake()});
-function armReset(btn,label,fn){
-  let t=null;
-  btn.onclick=()=>{
-    if(btn.classList.contains('armed')){clearTimeout(t);btn.classList.remove('armed');btn.textContent=label;fn();return}
-    btn.classList.add('armed');btn.textContent='Tap again to reset';
-    t=setTimeout(()=>{btn.classList.remove('armed');btn.textContent=label},3000);
-  };
-}
+function armReset(btn,label,fn){let t=null;btn.onclick=()=>{
+  if(btn.classList.contains('armed')){clearTimeout(t);btn.classList.remove('armed');btn.textContent=label;fn();note(label==='Filled up'?'New tank started':'New drive started',2500);return}
+  btn.classList.add('armed');btn.textContent='Tap again';t=setTimeout(()=>{btn.classList.remove('armed');btn.textContent=label},3000)}}
 armReset($('rTank'),'Filled up',()=>{T.tank={...blank(),start:Date.now()};save();renderTrips()});
 armReset($('rDrive'),'New drive',()=>{T.drive=blank();hist=[];save();renderTrips()});
-$('stat').onclick=()=>document.body.classList.toggle('clean');
-$('bClean').onclick=()=>document.body.classList.add('clean');
 $('bConnect').onclick=()=>{stopDemo();startGps();connect()};
-$('gpsCol').onclick=()=>{if(demo)stopDemo();startGps()};
 $('bDemo').onclick=()=>demo?stopDemo():startDemo();
-$('bFull').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else{await document.documentElement.requestFullscreen();try{await screen.orientation.lock('landscape')}catch(e){}}}catch(e){note('Full screen isn\'t allowed here. Rotate the phone sideways for the widest view.')}};
+$('bFull').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else{await document.documentElement.requestFullscreen();try{await screen.orientation.lock('landscape')}catch(e){}}}catch(e){}};
+$('app').addEventListener('click',e=>{if(tapToConnect&&!running&&!demo&&!e.target.closest('button')){tapToConnect=false;connect()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')save();else{if(running||demo)keepAwake();if(wantConnected&&!running)scheduleRetry(300)}});
 window.addEventListener('beforeunload',save);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')save()});
-render(0,null);
+renderSlow();autoStart();
 }
 </script>
 </body>
