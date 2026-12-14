@@ -38,11 +38,21 @@ button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
 .dot.on{background:var(--good);box-shadow:0 0 8px var(--good)}
 .dot.wait{background:var(--warn)}.dot.err{background:var(--bad)}
 .clock{color:var(--dim);font:600 16px "Barlow Condensed",system-ui,sans-serif;letter-spacing:.02em}
+.icons{display:flex;align-items:center;gap:14px}
+.ind{display:none;align-items:center;gap:5px;border:0;background:none;padding:0;min-height:28px;font:600 15px "Barlow Condensed",system-ui,sans-serif;color:var(--dim)}
+.ind.on{display:flex}.ind svg{width:20px;height:20px}
+.ind.amber{color:#ffb020}.ind.alert{color:#ff5a4e}
+html.night body{filter:brightness(.68) saturate(.9)}
+html.night .g.mid .read .num,html.night .g.mpgg .read .num{text-shadow:none}
 </style>
 <div class="app" id="app">
 <div class="top">
   <button class="stat" id="stat" aria-label="Open controls"><span class="dot" id="dot"></span><span id="status">Not connected</span></button>
-  <span class="clock" id="clock"></span>
+  <div class="icons">
+    <button class="ind amber" id="iCel" aria-label="Check engine"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 7h3V5H7V4h8v1h-3v2h3l2 2h2v-2h2v9h-2v-2h-2v3h-3l-2 2H8l-2-2H4v-3H2v-4h2V9h3z"/></svg><span id="celN"></span></button>
+    <span class="ind" id="iVolt"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 7h3V5h3v2h4V5h3v2h3v12H4zm3 5v2h4v-2zm8-1v1h-2v2h2v1h2v-1h2v-2h-2v-1z"/></svg><span id="voltV"></span></span>
+    <span class="clock" id="clock"></span>
+  </div>
 </div>
 
 <style>
@@ -52,8 +62,8 @@ button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
 .g .read{position:relative;text-align:center;margin-top:6%}
 .g .read .num{font-weight:700}
 .g .read .u{color:var(--dim);font-weight:600;font-size:clamp(13px,2.2vh,18px);margin-top:4px}
-.g.side .read .num{font-size:clamp(34px,min(6vw,13vh),72px)}
-.g.mid .read .num{font-size:clamp(70px,min(14vw,30vh),190px);text-shadow:0 0 34px #ff2d3f33}
+.g.side .read .num{font-size:clamp(30px,min(4.4vw,10vh),64px)}
+.g.mid .read .num{font-size:clamp(60px,min(9.5vw,21vh),170px);text-shadow:0 0 34px #ff2d3f33}
 .g.mpgg .read .num{color:var(--red);text-shadow:0 0 20px #ff2d3f55}
 .src{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;font-size:.8em;background:var(--track);color:var(--dim)}
 .trk{fill:none;stroke:var(--track);stroke-linecap:round}
@@ -61,16 +71,24 @@ button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
 .tick{stroke:#6b2a31}.tick.maj{stroke:#c9969b}.tick.red{stroke:var(--red)}
 .tlab{fill:var(--dim);font:600 11px "Barlow Condensed",system-ui,sans-serif;text-anchor:middle;dominant-baseline:middle}
 .mark{fill:#fff;transition:transform .4s}
+.lim{transition:transform .6s,opacity .4s;opacity:0}
+.sign{position:absolute;right:1%;top:3%;z-index:1;width:clamp(46px,min(6.5vw,15vh),70px);aspect-ratio:4/5;background:#f4f1ea;color:#111;border-radius:8px;border:2px solid #111;box-shadow:0 0 0 2px #f4f1ea,0 4px 14px #000a;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:3px}
+.sign.on{display:flex}
+.sign small{font:700 clamp(7px,1vw,10px)/1 Barlow,system-ui,sans-serif;letter-spacing:.02em}
+.sign b{font:700 clamp(22px,min(3.4vw,8vh),38px)/.95 "Barlow Condensed",system-ui,sans-serif;margin-top:2px}
+.sign.over{animation:over 1s ease-in-out infinite}
+@keyframes over{50%{box-shadow:0 0 0 2px #f4f1ea,0 0 22px 6px #ff2d3fcc}}
+.g.mid .read .num.over{color:#ffb020}
 @media(orientation:portrait){
   .cluster{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1.3fr) minmax(0,1fr)}
   .g.mid{grid-column:1/-1;grid-row:1}
-  .g.mid .read .num{font-size:clamp(70px,min(24vw,13vh),190px)}
-  .g.side .read .num{font-size:clamp(30px,min(9vw,6vh),64px)}
+  .g.mid .read .num{font-size:clamp(64px,min(20vw,11vh),170px)}
+  .g.side .read .num{font-size:clamp(28px,min(7.5vw,4.6vh),56px)}
 }
 </style>
 <div class="cluster">
   <div class="g side" id="gRpm"><div class="read"><div class="num" id="rpm">—</div><div class="u">rpm</div></div></div>
-  <div class="g mid" id="gSpd"><div class="read"><div class="num" id="spd">0</div><div class="u">mph<span class="src" id="src">truck</span></div></div></div>
+  <div class="g mid" id="gSpd"><div class="sign" id="sign"><small>SPEED<br>LIMIT</small><b id="limv">55</b></div><div class="read"><div class="num" id="spd">0</div><div class="u">mph<span class="src" id="src">truck</span></div></div></div>
   <div class="g side mpgg" id="gMpg"><div class="read"><div class="num" id="mpg">—</div><div class="u">mpg</div></div></div>
 </div>
 
@@ -86,12 +104,11 @@ button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
 .temp h2{grid-column:1/-1}
 .tbar{height:9px;border-radius:5px;background:var(--track);position:relative}
 .tbar i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:inherit;background:var(--good);transition:width .6s,background .6s}
-.tbar::after{content:"C            H";position:absolute;inset:12px 0 auto;font:600 10px Barlow,sans-serif;color:var(--dim);display:flex;justify-content:space-between;white-space:pre}
 @media(orientation:portrait){.strip{grid-template-columns:minmax(0,1fr)}.cell{padding:8px 14px}.three .num,.tempv{font-size:clamp(24px,7vw,34px)}}
 </style>
 <div class="strip">
   <div class="cell temp"><h2>Engine temp</h2><div class="num tempv"><span id="tmp">—</span><small>°F</small></div><div class="tbar"><i id="tmpBar"></i></div></div>
-  <div class="cell"><h2><b>Tank</b><span id="tankSince"></span></h2><div class="three">
+  <div class="cell"><h2><b>Tank</b><span id="tankSince"></span><span id="range"></span></h2><div class="three">
     <div class="num"><span id="kAvg">—</span><small>mpg</small></div><div class="num"><span id="kMi">0</span><small>mi</small></div><div class="num"><span id="kGal">0.0</span><small>gal</small></div></div></div>
   <div class="cell"><h2><b>This drive</b></h2><div class="three">
     <div class="num"><span id="dAvg">—</span><small>mpg</small></div><div class="num"><span id="dMi">0.0</span><small>mi</small></div><div class="num"><span id="dTime">0:00</span></div></div></div>
@@ -101,7 +118,24 @@ button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
 <style>
 .sheet{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translate(-50%,-130%);width:min(560px,calc(100% - 24px));background:#1b0709ee;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:20px;padding:14px;box-shadow:0 20px 60px #000a;transition:transform .3s ease;z-index:5}
 .sheet.open{transform:translate(-50%,0)}
+.sheet{max-height:calc(100dvh - 16px);overflow-y:auto}
 .sheet .row{display:flex;flex-wrap:wrap;gap:8px}
+.sheet h3{font-size:13px;font-weight:600;color:var(--dim);margin:16px 0 8px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.kv div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.kv b{display:block;font:600 24px "Barlow Condensed",system-ui,sans-serif}
+.kv span{color:var(--dim);font-size:12px;font-weight:600}
+.codes{display:grid;gap:6px}
+.code{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.code b{font:700 20px "Barlow Condensed",system-ui,sans-serif;color:#ffb020}
+.code span{font-size:14px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:42px;background:var(--panel);color:var(--dim)}
+.seg button.sel{background:#3a0d12;color:var(--ink)}
+.fill{display:none;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.fill.on{display:flex}
+.fill input{font:600 18px Barlow,system-ui,sans-serif;width:120px;min-height:46px;border-radius:12px;border:1px solid var(--line);background:#0c0304;color:var(--ink);padding:0 12px}
+.small{color:var(--dim);font-size:13px;margin-top:6px}
 .sheet .go{background:#c8102e;color:#fff;border-color:#e0283f}
 .sheet .armed{background:#c8102e;color:#fff}
 .sheet p{color:var(--dim);font-size:14px;margin-top:10px}
@@ -117,7 +151,22 @@ button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
     <button id="bFull">Full screen</button>
     <button id="bClose">Close</button>
   </div>
+  <div class="fill" id="fillRow"><span>Gallons pumped</span><input id="galIn" type="number" inputmode="decimal" step="0.01" min="1" max="60" placeholder="e.g. 18.4"><button class="go" id="galSave">Save</button><button id="galSkip">Skip</button></div>
   <p id="msg">Tap the status line any time to open these controls.</p>
+  <h3>Vehicle</h3>
+  <div class="kv">
+    <div><b id="kvVolt">—</b><span>Battery / charging</span></div>
+    <div><b id="kvFuel">—</b><span>Fuel level</span></div>
+    <div><b id="kvCal">—</b><span>MPG calibration</span></div>
+  </div>
+  <h3>Check engine</h3>
+  <div class="codes" id="codes"><div class="small">Connect to check for codes.</div></div>
+  <div class="row" style="margin-top:8px"><button id="bScan">Scan again</button><button id="bClear">Clear codes</button></div>
+  <h3>Display &amp; fuel tank</h3>
+  <div class="row">
+    <div class="seg" id="segNight"><button data-v="auto">Auto night</button><button data-v="on">Night</button><button data-v="off">Day</button></div>
+    <div class="seg" id="segTank"><button data-v="26">26 gal tank</button><button data-v="30">30 gal tank</button></div>
+  </div>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -149,18 +198,20 @@ function gauge(host,o){
     if(maj&&o.labels!==false){const[lx,ly]=pt(r-w/2-22,a);h+=`<text class="tlab" x="${lx}" y="${ly}">${o.fmt?o.fmt(v):v}</text>`}
   }
   h+=`<path class="val" d="${arcPath(r,A0,A0+SWEEP)}" stroke-width="${w}" pathLength="1000" stroke-dasharray="1000" stroke-dashoffset="1000" stroke="${o.color||'#ff2d3f'}"/>`;
+  if(o.limit)h+=`<g class="lim" style="transform-origin:100px 104px"><line x1="${100+r-w/2-1}" y1="104" x2="${100+r+w/2+6}" y2="104" stroke="#fff" stroke-width="3.5" stroke-linecap="round" transform="rotate(${A0} 100 104)"/></g>`;
   if(o.marker)h+=`<g class="mark" style="transform-origin:100px 104px"><path d="M${100+r+w/2+2} 104l8 -5v10z" transform="rotate(${A0} 100 104)"/></g>`;
   svg.innerHTML=h;host.prepend(svg);
-  const val=svg.querySelector('.val'),mk=svg.querySelector('.mark');
+  const val=svg.querySelector('.val'),mk=svg.querySelector('.mark'),lm=svg.querySelector('.lim');
   const frac=v=>Math.max(0,Math.min(1,(v-o.min)/(o.max-o.min)));
   return{
     set(v,color){val.setAttribute('stroke-dashoffset',String(1000-1000*frac(v==null?o.min:v)));if(color)val.setAttribute('stroke',color)},
+    limit(v){if(!lm)return;lm.style.opacity=v==null?0:1;lm.style.transform=`rotate(${SWEEP*frac(v||0)}deg)`},
     mark(v){if(!mk)return;mk.style.opacity=v==null?0:1;mk.style.transform=`rotate(${SWEEP*frac(v||0)}deg)`}
   };
 }
 const G={
   rpm:gauge($('gRpm'),{min:0,max:6000,major:1000,minor:500,redFrom:5000,fmt:v=>v/1000,color:'#f3b9bf'}),
-  spd:gauge($('gSpd'),{min:0,max:100,major:20,minor:5,w:10,color:'#ff2d3f'}),
+  spd:gauge($('gSpd'),{min:0,max:100,major:20,minor:5,w:10,color:'#ff2d3f',limit:true}),
   mpg:gauge($('gMpg'),{min:0,max:30,major:10,minor:2.5,marker:true,color:'#3ddc84'})
 };
 
@@ -169,7 +220,10 @@ let dev=null,rx=null,tx=null,buf='',pending=null,running=false,demo=false;
 const blank=()=>({mi:0,gal:0,sec:0});
 let T={tank:{...blank(),start:Date.now()},drive:blank(),last:0};
 let hist=[];
-const S={obd:null,gps:null,gpsTs:0,rpm:null,temp:null,inst:null,shown:0};
+const S={obd:null,gps:null,gpsTs:0,rpm:null,temp:null,inst:null,shown:0,volt:null,fuel:null,mil:false,codes:null,lat:29.04,lon:-95.43};
+let P={cal:1,tankGal:26,night:'auto'}; // settings
+try{Object.assign(P,JSON.parse(localStorage.getItem('truckPrefs')||'{}'))}catch(e){}
+const saveP=()=>{try{localStorage.setItem('truckPrefs',JSON.stringify(P))}catch(e){}};
 try{
   const s=JSON.parse(localStorage.getItem('truckTrips')||'null');
   if(s&&s.tank&&s.drive)T=s;
@@ -226,6 +280,7 @@ function frame(){
   S.shown+=(target-S.shown)*0.22;if(Math.abs(target-S.shown)<0.05)S.shown=target;
   $('spd').textContent=v==null?'—':Math.round(S.shown);$('src').textContent=src;
   G.spd.set(S.shown);
+  const over=LIM.v!=null&&v!=null&&S.shown>LIM.v+5;$('spd').classList.toggle('over',over);$('sign').classList.toggle('over',over);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -233,7 +288,7 @@ requestAnimationFrame(frame);
 // one reading: dt seconds, MAF g/s
 function step(maf,dt){
   const sp=speedNow().v||0;
-  const dMi=sp*dt/3600,dGal=(maf||0)/G_PER_GAL*dt;
+  const dMi=sp*dt/3600,dGal=(maf||0)/G_PER_GAL*dt*P.cal;
   for(const t of [T.tank,T.drive]){t.mi+=dMi;t.gal+=dGal;t.sec+=dt}
   hist.push([dMi,dGal]);if(hist.length>8)hist.shift();
   S.inst=null;
@@ -248,8 +303,60 @@ function startGps(){
   if(gpsWatch!==null||!('geolocation' in navigator))return;
   try{gpsWatch=navigator.geolocation.watchPosition(p=>{
       const s=p.coords.speed;if(s!=null&&!isNaN(s)&&s>=0){S.gps=s*2.23694;S.gpsTs=Date.now()}
+      S.lat=p.coords.latitude;S.lon=p.coords.longitude;
+      if(!demo)maybeLookup(p.coords.latitude,p.coords.longitude,p.coords.heading,p.coords.accuracy);
     },e=>{gpsWatch=null;if(e.code===1)note('GPS is blocked. Allow location for Bluefy to average GPS with the truck speed.')},
     {enableHighAccuracy:true,maximumAge:0,timeout:20000})}catch(e){}
+}
+
+
+// ---------- speed limit from OpenStreetMap (free, no key) ----------
+const LIM={v:null,lat:0,lon:0,at:0,busy:false,miss:0};
+const HW='^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|unclassified|residential|living_street|service)$';
+const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+function showLimit(v){LIM.v=v;$('sign').classList.toggle('on',v!=null);if(v!=null)$('limv').textContent=v;G.spd.limit(v)}
+function parseMax(t){
+  if(!t)return null;const m=String(t).match(/(\d+)\s*(mph)?/i);if(!m)return null;
+  const n=+m[1];return m[2]?n:Math.round(n*0.621371/5)*5; // plain numbers are km/h
+}
+const meters=(la1,lo1,la2,lo2)=>{const k=111320,x=(lo2-lo1)*k*Math.cos(la1*Math.PI/180),y=(la2-la1)*k;return Math.hypot(x,y)};
+function segDist(lat,lon,a,b){ // metres from point to segment a-b, plus segment bearing
+  const k=111320,c=Math.cos(lat*Math.PI/180);
+  const ax=(a.lon-lon)*k*c,ay=(a.lat-lat)*k,bx=(b.lon-lon)*k*c,by=(b.lat-lat)*k;
+  const dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/L));
+  return{d:Math.hypot(ax+t*dx,ay+t*dy),brg:(Math.atan2(dx,dy)*180/Math.PI+360)%360};
+}
+function maybeLookup(lat,lon,heading,acc){
+  if(LIM.busy||acc>60)return;
+  const moved=meters(LIM.lat,LIM.lon,lat,lon),age=Date.now()-LIM.at;
+  if(age<6000||(moved<120&&age<30000))return;
+  lookupLimit(lat,lon,heading);
+}
+async function lookupLimit(lat,lon,heading){
+  LIM.busy=true;
+  const q=`[out:json][timeout:8];way(around:35,${lat.toFixed(6)},${lon.toFixed(6)})[highway~"${HW}"];out tags geom;`;
+  let data=null;
+  for(const url of OVERPASS){
+    try{const ac=new AbortController(),t=setTimeout(()=>ac.abort(),9000);
+      const r=await fetch(url+'?data='+encodeURIComponent(q),{signal:ac.signal});clearTimeout(t);
+      if(r.ok){data=await r.json();break}}catch(e){}
+  }
+  LIM.busy=false;LIM.at=Date.now();
+  if(!data)return; // keep last value if the lookup failed
+  LIM.lat=lat;LIM.lon=lon;
+  let best=null;
+  for(const w of data.elements||[]){
+    const g=w.geometry||[];
+    for(let i=1;i<g.length;i++){
+      const s=segDist(lat,lon,g[i-1],g[i]);let score=s.d;
+      if(heading!=null&&!isNaN(heading)&&S.gps>8){let diff=Math.abs(((s.brg-heading)%180+180)%180);diff=Math.min(diff,180-diff);if(diff>35)score+=25}
+      if(w.tags.highway==='service')score+=15;
+      if(!best||score<best.score)best={score,tags:w.tags};
+    }
+  }
+  const v=best?parseMax(best.tags.maxspeed):null;
+  if(v!=null){LIM.miss=0;showLimit(v)}
+  else if(++LIM.miss>=2)showLimit(null); // road has no posted limit in the map data
 }
 
 // ---------- ELM327 over Bluetooth LE ----------
@@ -265,7 +372,7 @@ async function send(cmd,ms=2500){
   else await tx.writeValue(data);
   return res;
 }
-const LEN={'05':1,'0C':2,'0D':1,'10':2};
+const LEN={'05':1,'0C':2,'0D':1,'10':2,'2F':1,'01':4};
 // reads single or multi-PID replies, including multi-frame CAN lines like "0: 41 0C ..."
 function parseMulti(r){
   const out={};
@@ -364,19 +471,94 @@ async function autoStart(){
   tapToConnect=true;setStatus('Tap anywhere to connect · '+(saved.name||'adapter'),'wait');
 }
 
+
+// ---------- vehicle health: codes, voltage, fuel ----------
+const DTC={P0101:'Airflow (MAF) sensor reading off',P0102:'Airflow (MAF) sensor low',P0103:'Airflow (MAF) sensor high',P0113:'Intake air temp sensor high',P0125:'Engine slow to warm up',P0128:'Thermostat stuck open / running cold',P0131:'O2 sensor low, bank 1',P0133:'O2 sensor slow response, bank 1',P0135:'O2 sensor heater, bank 1',P0141:'Rear O2 sensor heater, bank 1',P0153:'O2 sensor slow response, bank 2',P0155:'O2 sensor heater, bank 2',P0161:'Rear O2 sensor heater, bank 2',P0151:'O2 sensor low, bank 2',P0171:'Running lean, bank 1',P0174:'Running lean, bank 2',P0172:'Running rich, bank 1',P0175:'Running rich, bank 2',P0300:'Random misfire',P0301:'Misfire, cylinder 1',P0302:'Misfire, cylinder 2',P0303:'Misfire, cylinder 3',P0304:'Misfire, cylinder 4',P0305:'Misfire, cylinder 5',P0306:'Misfire, cylinder 6',P0307:'Misfire, cylinder 7',P0308:'Misfire, cylinder 8',P0316:'Misfire at startup',P0340:'Camshaft position sensor',P0401:'EGR flow too low',P0420:'Catalytic converter, bank 1',P0430:'Catalytic converter, bank 2',P0440:'EVAP system fault',P0442:'Small EVAP leak (check gas cap)',P0455:'Large EVAP leak (check gas cap)',P0456:'Very small EVAP leak',P0457:'EVAP leak, gas cap loose',P0500:'Vehicle speed sensor',P0505:'Idle control',P0562:'System voltage low',P0603:'Engine computer memory',P0700:'Transmission fault (see trans codes)',P0715:'Transmission input speed sensor',P0731:'Gear 1 ratio incorrect',P0732:'Gear 2 ratio incorrect',P0733:'Gear 3 ratio incorrect',P0734:'Gear 4 ratio incorrect',P0741:'Torque converter clutch',P0750:'Shift solenoid A',P1000:'Readiness tests not finished (normal after clearing)',P1450:'EVAP vent / fuel tank pressure',P2196:'O2 sensor stuck rich',P2195:'O2 sensor stuck lean'};
+function describe(c){if(DTC[c])return DTC[c];const sys={P:'Engine / transmission',C:'Chassis',B:'Body',U:'Network'}[c[0]];return sys+(c[1]==='1'?' (Ford-specific)':'')+' code'}
+function decodeDtcs(r){
+  const hex=r.split(/[\r\n]+/).map(l=>l.replace(/\s/g,'').toUpperCase()).filter(l=>l&&!/^[0-9A-F]{3}$/.test(l)).map(l=>l.replace(/^[0-9A-F]:/,'')).join('').replace(/[^0-9A-F]/g,'');
+  const out=new Set();let i=hex.indexOf('43');
+  while(i>=0){
+    let body=hex.slice(i+2);const next=body.indexOf('43');
+    // CAN puts a count byte first; older protocols don't
+    let bytes=body.match(/../g)||[];
+    if(bytes.length%2===1)bytes=bytes.slice(1,1+parseInt(bytes[0],16)*2);
+    for(let k=0;k+1<bytes.length;k+=2){
+      const a=parseInt(bytes[k],16),b=bytes[k+1];if(isNaN(a)||(a===0&&b==='00'))continue;
+      out.add('PCBU'[a>>6]+((a>>4)&3)+(a&15).toString(16).toUpperCase()+b);
+    }
+    break;
+  }
+  return[...out];
+}
+async function checkCodes(){
+  if(!tx)return;
+  const st=parseMulti(await send('0101'));
+  if(st['01']){S.mil=!!(st['01'][0]&0x80)}
+  const r=await send('03',4000);
+  const was=S.codes?S.codes.join():'';
+  S.codes=/NO\s?DATA/i.test(r)?[]:decodeDtcs(r);
+  if(S.codes.length&&S.codes.join()!==was)note((S.mil?'Check engine light: ':'Stored code: ')+S.codes.map(c=>c+' '+describe(c)).join(' · '),9000);
+  renderCodes();renderVehicle();
+}
+function renderCodes(){
+  const el=$('codes');
+  if(S.codes==null){el.innerHTML='<div class="small">Connect to check for codes.</div>'}
+  else if(!S.codes.length){el.innerHTML='<div class="small">No trouble codes. All clear.</div>'}
+  else{el.innerHTML='';for(const c of S.codes){const d=document.createElement('div');d.className='code';const b=document.createElement('b');b.textContent=c;const t=document.createElement('span');t.textContent=describe(c);d.append(b,t);el.append(d)}}
+  const has=S.codes&&S.codes.length;
+  $('iCel').classList.toggle('on',!!has);$('iCel').classList.toggle('alert',!!S.mil);$('celN').textContent=has?S.codes.length:'';
+}
+function renderVehicle(){
+  const v=S.volt,running=S.rpm>400;
+  const low=v!=null&&(running?v<13.0:v<12.0),high=v!=null&&v>15.2;
+  $('iVolt').classList.toggle('on',v!=null&&(low||high));$('iVolt').classList.toggle('alert',low||high);
+  $('voltV').textContent=v!=null?v.toFixed(1)+' V':'';
+  $('kvVolt').textContent=v!=null?v.toFixed(1)+' V':'—';
+  if((low||high)&&!S._voltWarned){S._voltWarned=true;note(low?'Charging voltage low ('+v.toFixed(1)+' V). Battery or alternator may be weak.':'Charging voltage high ('+v.toFixed(1)+' V).',9000)}
+  if(!low&&!high)S._voltWarned=false;
+  $('kvFuel').textContent=S.fuel!=null?Math.round(S.fuel)+'%':'—';
+  $('kvCal').textContent=P.cal===1?'Not yet':'×'+P.cal.toFixed(2);
+  const avg=T.tank.gal>0.5?T.tank.mi/T.tank.gal:null;
+  $('range').textContent=S.fuel!=null&&avg?' · '+Math.round(S.fuel/100*P.tankGal*avg)+' mi range':'';
+}
+
+// ---------- night mode: dims after sunset (from GPS position) ----------
+function isNight(){
+  const rad=Math.PI/180,now=new Date();
+  const doy=Math.floor((now-Date.UTC(now.getUTCFullYear(),0,0))/864e5),g=2*Math.PI/365*(doy-1);
+  const eq=229.18*(0.000075+0.001868*Math.cos(g)-0.032077*Math.sin(g)-0.014615*Math.cos(2*g)-0.040849*Math.sin(2*g));
+  const decl=0.006918-0.399912*Math.cos(g)+0.070257*Math.sin(g)-0.006758*Math.cos(2*g)+0.000907*Math.sin(2*g)-0.002697*Math.cos(3*g)+0.00148*Math.sin(3*g);
+  const c=Math.cos(90.833*rad)/(Math.cos(S.lat*rad)*Math.cos(decl))-Math.tan(S.lat*rad)*Math.tan(decl);
+  if(c<-1||c>1)return false;
+  const ha=Math.acos(c)/rad,m=x=>((x%1440)+1440)%1440;
+  const rise=m(720-4*(S.lon+ha)-eq),set=m(720-4*(S.lon-ha)-eq),t=now.getUTCHours()*60+now.getUTCMinutes();
+  const day=rise<set?(t>=rise&&t<set):(t>=rise||t<set);
+  return!day;
+}
+function applyNight(){
+  document.documentElement.classList.toggle('night',P.night==='on'||(P.night==='auto'&&isNight()));
+  for(const b of $('segNight').children)b.classList.toggle('sel',b.dataset.v===P.night);
+  for(const b of $('segTank').children)b.classList.toggle('sel',+b.dataset.v===P.tankGal);
+}
+
 // ---------- polling loop ----------
 async function loop(){
   running=true;let last=performance.now(),mafMiss=0,n=0,lastSave=Date.now();
   try{while(running&&dev&&dev.gatt.connected){
     const wantTemp=n++%10===0;let v;
     if(multi){
-      v=parseMulti(await send(wantTemp?'010C0D1005':'010C0D10'));
+      v=parseMulti(await send(wantTemp?'010C0D10052F':'010C0D10'));
       if(!v['0D']&&!v['0C']){multi=false;continue}
     }else{
       v={};
-      for(const p of (wantTemp?['0C','0D','10','05']:['0C','0D','10']))Object.assign(v,parseMulti(await send('01'+p)));
+      for(const p of (wantTemp?['0C','0D','10','05','2F']:['0C','0D','10']))Object.assign(v,parseMulti(await send('01'+p)));
     }
     if(v['05'])S.temp=(v['05'][0]-40)*9/5+32;
+    if(v['2F'])S.fuel=v['2F'][0]*100/255;
+    if(wantTemp){const r=await send('ATRV');const m=r.match(/(\d{1,2}\.\d)\s*V/i);if(m)S.volt=+m[1]}
+    if(n%60===1)await checkCodes();
+    renderVehicle();
     S.rpm=v['0C']?(v['0C'][0]*256+v['0C'][1])/4:S.rpm;
     if(v['0D'])S.obd=v['0D'][0]*0.621371;
     const maf=v['10']?(v['10'][0]*256+v['10'][1])/100:null;
@@ -395,17 +577,18 @@ function startDemo(){
   if(running)return;wantConnected=false;clearTimeout(autoTimer);tapToConnect=false;
   saved=JSON.stringify(T);demo=true;$('bDemo').textContent='Stop demo';setStatus('Demo · sample data','wait');sheet(false);
   T={tank:{mi:212.4,gal:13.1,sec:0,start:Date.now()-5*864e5},drive:blank(),last:0};hist=[];
+  showLimit(55);
   t0=0;demoT=setInterval(()=>{t0+=0.4;
     const mph=Math.max(0,45+22*Math.sin(t0/9)+6*Math.sin(t0/2.3));
     S.obd=mph;S.gps=mph>1?mph*0.97+Math.sin(t0)*0.6:0;S.gpsTs=Date.now();
     S.rpm=mph<1?700:900+mph*30+Math.max(0,500*Math.cos(t0/9));
-    S.temp=Math.min(198,140+t0*3)+2*Math.sin(t0/5);
-    step(mph<1?3:2.2+mph*0.12+Math.max(0,8*Math.cos(t0/9)),0.4*20)},400);
+    S.temp=Math.min(198,140+t0*3)+2*Math.sin(t0/5);S.volt=14.2+0.1*Math.sin(t0/3);S.fuel=62;renderVehicle();
+    step(mph<1?3:3.5+mph*0.17+Math.max(0,8*Math.cos(t0/9)),0.4*20)},400);
 }
 function stopDemo(){
   if(!demo)return;clearInterval(demoT);demo=false;T=JSON.parse(saved);hist=[];
-  Object.assign(S,{obd:null,gps:null,gpsTs:0,rpm:null,temp:null,inst:null});
-  $('bDemo').textContent='Demo';setStatus('Not connected · tap here');renderSlow();
+  Object.assign(S,{obd:null,gps:null,gpsTs:0,rpm:null,temp:null,inst:null,volt:null,fuel:null});renderVehicle();
+  $('bDemo').textContent='Demo';setStatus('Not connected · tap here');showLimit(null);renderSlow();
 }
 
 // ---------- controls ----------
@@ -414,7 +597,35 @@ async function keepAwake(){try{if('wakeLock' in navigator)wake=await navigator.w
 function armReset(btn,label,fn){let t=null;btn.onclick=()=>{
   if(btn.classList.contains('armed')){clearTimeout(t);btn.classList.remove('armed');btn.textContent=label;fn();note(label==='Filled up'?'New tank started':'New drive started',2500);return}
   btn.classList.add('armed');btn.textContent='Tap again';t=setTimeout(()=>{btn.classList.remove('armed');btn.textContent=label},3000)}}
-armReset($('rTank'),'Filled up',()=>{T.tank={...blank(),start:Date.now()};save();renderTrips()});
+let lastTank=null;
+armReset($('rTank'),'Filled up',()=>{lastTank={...T.tank};T.tank={...blank(),start:Date.now()};save();renderTrips();
+  $('fillRow').classList.add('on');$('galIn').value='';sheet(true);
+  $('msg').textContent='Enter the gallons from the pump receipt to calibrate MPG to your truck (optional).'});
+$('galSave').onclick=()=>{
+  const g=parseFloat($('galIn').value);
+  if(lastTank&&g>1&&lastTank.gal>1&&lastTank.mi>20){
+    const ratio=g/(lastTank.gal/P.cal); // what the raw math should have said
+    if(ratio>0.6&&ratio<1.5){P.cal=P.cal===1?ratio:(P.cal+ratio)/2;saveP();
+      $('msg').textContent='Calibrated: last tank was '+(lastTank.mi/g).toFixed(1)+' mpg by the pump. Future MPG adjusted ×'+P.cal.toFixed(2)+'.'}
+    else $('msg').textContent='That number looks off from what the truck measured, so calibration was skipped.';
+  }else $('msg').textContent='Need at least 20 miles on the last tank to calibrate. Saved the new tank anyway.';
+  $('fillRow').classList.remove('on');renderVehicle();
+};
+$('galSkip').onclick=()=>{$('fillRow').classList.remove('on');$('msg').textContent='New tank started.'};
+$('iCel').onclick=()=>sheet(true);
+$('bScan').onclick=async()=>{if(!running){$('codes').innerHTML='<div class="small">Connect first.</div>';return}$('codes').innerHTML='<div class="small">Scanning…</div>';await checkCodes()};
+let clearArm=null;
+$('bClear').onclick=async()=>{
+  const b=$('bClear');
+  if(!running||!tx){$('codes').innerHTML='<div class="small">Connect first.</div>';return}
+  if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='Tap again to clear';clearTimeout(clearArm);clearArm=setTimeout(()=>{b.classList.remove('armed');b.textContent='Clear codes'},4000);return}
+  b.classList.remove('armed');b.textContent='Clear codes';
+  if(S.rpm>400){$('codes').innerHTML='<div class="small">Turn the engine off (key on) before clearing codes.</div>';return}
+  await send('04',5000);await checkCodes();
+};
+$('segNight').onclick=e=>{const v=e.target.dataset.v;if(v){P.night=v;saveP();applyNight()}};
+$('segTank').onclick=e=>{const v=e.target.dataset.v;if(v){P.tankGal=+v;saveP();applyNight();renderVehicle()}};
+applyNight();setInterval(applyNight,60000);
 armReset($('rDrive'),'New drive',()=>{T.drive=blank();hist=[];save();renderTrips()});
 $('bConnect').onclick=()=>{stopDemo();startGps();connect()};
 $('bDemo').onclick=()=>demo?stopDemo():startDemo();
@@ -422,7 +633,7 @@ $('bFull').onclick=async()=>{try{if(document.fullscreenElement)await document.ex
 $('app').addEventListener('click',e=>{if(tapToConnect&&!running&&!demo&&!e.target.closest('button')){tapToConnect=false;connect()}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')save();else{if(running||demo)keepAwake();if(wantConnected&&!running)scheduleRetry(300)}});
 window.addEventListener('beforeunload',save);
-renderSlow();autoStart();
+renderSlow();renderVehicle();renderCodes();autoStart();
 }
 </script>
 </body>
