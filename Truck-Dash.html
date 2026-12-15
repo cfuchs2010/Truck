@@ -159,6 +159,8 @@ html.night .g.mid .read .num,html.night .g.mpgg .read .num{text-shadow:none}
     <div><b id="kvFuel">—</b><span>Fuel level</span></div>
     <div><b id="kvCal">—</b><span>MPG calibration</span></div>
   </div>
+  <h3>Speed limit</h3>
+  <div class="small" id="limDbg">Waiting for GPS…</div>
   <h3>Check engine</h3>
   <div class="codes" id="codes"><div class="small">Connect to check for codes.</div></div>
   <div class="row" style="margin-top:8px"><button id="bScan">Scan again</button><button id="bClear">Clear codes</button></div>
@@ -305,58 +307,87 @@ function startGps(){
       const s=p.coords.speed;if(s!=null&&!isNaN(s)&&s>=0){S.gps=s*2.23694;S.gpsTs=Date.now()}
       S.lat=p.coords.latitude;S.lon=p.coords.longitude;
       if(!demo)maybeLookup(p.coords.latitude,p.coords.longitude,p.coords.heading,p.coords.accuracy);
-    },e=>{gpsWatch=null;if(e.code===1)note('GPS is blocked. Allow location for Bluefy to average GPS with the truck speed.')},
+    },e=>{gpsWatch=null;LIM.why=e.code===1?'GPS blocked: allow location for Bluefy':'GPS unavailable';limDebug();if(e.code===1)note('GPS is blocked. Allow location for Bluefy to average GPS with the truck speed.')},
     {enableHighAccuracy:true,maximumAge:0,timeout:20000})}catch(e){}
 }
 
 
 // ---------- speed limit from OpenStreetMap (free, no key) ----------
-const LIM={v:null,lat:0,lon:0,at:0,busy:false,miss:0};
-const HW='^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|unclassified|residential|living_street|service)$';
-const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+const LIM={v:null,lat:0,lon:0,at:0,busy:false,miss:0,ways:[],road:'',why:'Waiting for GPS…',fails:0,named:{}};
+const HW='^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|unclassified|residential|living_street)$';
+const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
 function showLimit(v){LIM.v=v;$('sign').classList.toggle('on',v!=null);if(v!=null)$('limv').textContent=v;G.spd.limit(v)}
+function limDebug(){const el=$('limDbg');if(el)el.textContent=(LIM.road?LIM.road+' · ':'')+(LIM.v!=null?LIM.v+' mph':'no limit')+' · '+LIM.why}
 function parseMax(t){
   if(!t)return null;const m=String(t).match(/(\d+)\s*(mph)?/i);if(!m)return null;
   const n=+m[1];return m[2]?n:Math.round(n*0.621371/5)*5; // plain numbers are km/h
 }
 const meters=(la1,lo1,la2,lo2)=>{const k=111320,x=(lo2-lo1)*k*Math.cos(la1*Math.PI/180),y=(la2-la1)*k;return Math.hypot(x,y)};
-function segDist(lat,lon,a,b){ // metres from point to segment a-b, plus segment bearing
+function segDist(lat,lon,a,b){
   const k=111320,c=Math.cos(lat*Math.PI/180);
   const ax=(a.lon-lon)*k*c,ay=(a.lat-lat)*k,bx=(b.lon-lon)*k*c,by=(b.lat-lat)*k;
   const dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/L));
   return{d:Math.hypot(ax+t*dx,ay+t*dy),brg:(Math.atan2(dx,dy)*180/Math.PI+360)%360};
 }
-function maybeLookup(lat,lon,heading,acc){
-  if(LIM.busy||acc>60)return;
-  const moved=meters(LIM.lat,LIM.lon,lat,lon),age=Date.now()-LIM.at;
-  if(age<6000||(moved<120&&age<30000))return;
-  lookupLimit(lat,lon,heading);
-}
-async function lookupLimit(lat,lon,heading){
-  LIM.busy=true;
-  const q=`[out:json][timeout:8];way(around:35,${lat.toFixed(6)},${lon.toFixed(6)})[highway~"${HW}"];out tags geom;`;
-  let data=null;
-  for(const url of OVERPASS){
-    try{const ac=new AbortController(),t=setTimeout(()=>ac.abort(),9000);
-      const r=await fetch(url+'?data='+encodeURIComponent(q),{signal:ac.signal});clearTimeout(t);
-      if(r.ok){data=await r.json();break}}catch(e){}
-  }
-  LIM.busy=false;LIM.at=Date.now();
-  if(!data)return; // keep last value if the lookup failed
-  LIM.lat=lat;LIM.lon=lon;
+function nearest(lat,lon,heading){
   let best=null;
-  for(const w of data.elements||[]){
+  for(const w of LIM.ways){
     const g=w.geometry||[];
     for(let i=1;i<g.length;i++){
       const s=segDist(lat,lon,g[i-1],g[i]);let score=s.d;
-      if(heading!=null&&!isNaN(heading)&&S.gps>8){let diff=Math.abs(((s.brg-heading)%180+180)%180);diff=Math.min(diff,180-diff);if(diff>35)score+=25}
-      if(w.tags.highway==='service')score+=15;
-      if(!best||score<best.score)best={score,tags:w.tags};
+      if(heading!=null&&!isNaN(heading)&&S.gps>8){let d=Math.abs(((s.brg-heading)%180+180)%180);d=Math.min(d,180-d);if(d>35)score+=25}
+      if(!best||score<best.score)best={score,w};
     }
   }
-  const v=best?parseMax(best.tags.maxspeed):null;
-  if(v!=null){LIM.miss=0;showLimit(v)}
-  else if(++LIM.miss>=2)showLimit(null); // road has no posted limit in the map data
+  return best;
+}
+const roadName=t=>t.ref?(t.ref+(t.name?' ('+t.name+')':'')):(t.name||t.highway);
+async function overpass(q){
+  for(let k=0;k<OVERPASS.length;k++){
+    const url=OVERPASS[(k+LIM.fails)%OVERPASS.length];
+    try{const ac=new AbortController(),t=setTimeout(()=>ac.abort(),10000);
+      const r=await fetch(url+'?data='+encodeURIComponent(q),{signal:ac.signal});clearTimeout(t);
+      if(r.ok)return await r.json();
+      LIM.why='map server busy ('+r.status+')';
+    }catch(e){LIM.why=e.name==='AbortError'?'map server slow':'no internet / blocked'}
+    LIM.fails++;
+  }
+  return null;
+}
+// a road's limit is often tagged on the next stretch of the same road; look along it
+async function sameRoadLimit(t,lat,lon){
+  const key=t.ref?'ref':t.name?'name':null;if(!key)return null;
+  const val=t[key],ck=key+'='+val;
+  if(ck in LIM.named)return LIM.named[ck];
+  const esc=String(val).replace(/["\\]/g,'');
+  const d=await overpass(`[out:json][timeout:10];way(around:2500,${lat.toFixed(6)},${lon.toFixed(6)})[highway]["${key}"="${esc}"][maxspeed];out tags;`);
+  if(!d)return undefined;
+  const counts={};for(const w of d.elements||[]){const v=parseMax(w.tags.maxspeed);if(v)counts[v]=(counts[v]||0)+1}
+  const top=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0];
+  return LIM.named[ck]=top?+top[0]:null;
+}
+async function maybeLookup(lat,lon,heading,acc){
+  if(acc>80){LIM.why='GPS accuracy too low';limDebug();return}
+  if(LIM.busy)return;
+  // reuse the roads we already downloaded while we're still on one of them
+  const near=nearest(lat,lon,heading),age=Date.now()-LIM.at;
+  if(near&&near.score<20&&age<120000&&meters(LIM.lat,LIM.lon,lat,lon)<600){await apply(near,lat,lon);return}
+  if(age<8000)return;
+  LIM.busy=true;LIM.why='looking up…';limDebug();
+  const d=await overpass(`[out:json][timeout:10];way(around:60,${lat.toFixed(6)},${lon.toFixed(6)})[highway~"${HW}"];out tags geom;`);
+  LIM.at=Date.now();
+  if(d){LIM.ways=d.elements||[];LIM.lat=lat;LIM.lon=lon;LIM.fails=0;const n=nearest(lat,lon,heading);await apply(n,lat,lon)}
+  else limDebug();
+  LIM.busy=false;
+}
+async function apply(near,lat,lon){
+  if(!near||near.score>45){LIM.road='';LIM.why='not on a mapped road';if(++LIM.miss>=2)showLimit(null);limDebug();return}
+  const t=near.w.tags;LIM.road=roadName(t);
+  let v=parseMax(t.maxspeed),why='posted in map';
+  if(v==null){const s=await sameRoadLimit(t,lat,lon);if(s){v=s;why='from same road nearby'}else why='road has no limit in map'}
+  LIM.why=why;
+  if(v!=null){LIM.miss=0;showLimit(v)}else if(++LIM.miss>=2)showLimit(null);
+  limDebug();
 }
 
 // ---------- ELM327 over Bluetooth LE ----------
