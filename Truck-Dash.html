@@ -161,6 +161,8 @@ html.night .g.mid .read .num,html.night .g.mpgg .read .num{text-shadow:none}
   </div>
   <h3>Speed limit</h3>
   <div class="small" id="limDbg">Waiting for GPS…</div>
+  <div class="fill on" style="margin-top:8px"><input id="ttKey" type="password" autocomplete="off" placeholder="TomTom API key" style="width:min(320px,100%)"><button id="ttSave">Save key</button></div>
+  <div class="small" id="ttState"></div>
   <div class="row" style="margin-top:8px"><button id="bNet">Test map connection</button></div>
   <div class="small" id="netOut"></div>
   <h3>Check engine</h3>
@@ -225,7 +227,7 @@ const blank=()=>({mi:0,gal:0,sec:0});
 let T={tank:{...blank(),start:Date.now()},drive:blank(),last:0};
 let hist=[];
 const S={obd:null,gps:null,gpsTs:0,rpm:null,temp:null,inst:null,shown:0,volt:null,fuel:null,mil:false,codes:null,lat:29.04,lon:-95.43};
-let P={cal:1,tankGal:26,night:'auto'}; // settings
+let P={cal:1,tankGal:26,night:'auto',ttKey:''}; // settings
 try{Object.assign(P,JSON.parse(localStorage.getItem('truckPrefs')||'{}'))}catch(e){}
 const saveP=()=>{try{localStorage.setItem('truckPrefs',JSON.stringify(P))}catch(e){}};
 try{
@@ -334,7 +336,9 @@ function segDist(lat,lon,a,b){
 }
 function nearest(lat,lon,heading){
   let best=null;
+  const hw=new RegExp(HW);
   for(const w of LIM.ways){
+    if(!hw.test((w.tags||{}).highway||''))continue;
     const g=w.geometry||[];
     for(let i=1;i<g.length;i++){
       const s=segDist(lat,lon,g[i-1],g[i]);let score=s.d;
@@ -363,21 +367,47 @@ async function sameRoadLimit(t,lat,lon){
   const val=t[key],ck=key+'='+val;
   if(ck in LIM.named)return LIM.named[ck];
   const esc=String(val).replace(/["\\]/g,'');
-  const d=await overpass(`[out:json][timeout:10];way(around:2500,${lat.toFixed(6)},${lon.toFixed(6)})[highway]["${key}"="${esc}"][maxspeed];out tags;`);
+  const d=await overpass(`[out:json][timeout:5];way(around:1500,${lat.toFixed(6)},${lon.toFixed(6)})[highway]["${key}"="${esc}"][maxspeed];out tags;`);
   if(!d)return undefined;
   const counts={};for(const w of d.elements||[]){const v=parseMax(w.tags.maxspeed);if(v)counts[v]=(counts[v]||0)+1}
   const top=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0];
   return LIM.named[ck]=top?+top[0]:null;
 }
+// TomTom: commercial road data, used when a key is saved on this phone
+const TT={lat:0,lon:0,at:0};
+async function tomtomLookup(lat,lon,heading){
+  const moved=meters(TT.lat,TT.lon,lat,lon),age=Date.now()-TT.at,moving=(S.gps||0)>3;
+  if(TT.at&&!(moved>350||(moving&&age>40000)||(!moving&&age>300000&&moved>50)))return;
+  LIM.busy=true;LIM.why='looking up…';LIM.src='TomTom';limDebug();
+  let url=`https://api.tomtom.com/search/2/reverseGeocode/${lat.toFixed(6)},${lon.toFixed(6)}.json?key=${encodeURIComponent(P.ttKey)}&returnSpeedLimit=true&radius=40`;
+  if(heading!=null&&!isNaN(heading)&&(S.gps||0)>8)url+='&heading='+Math.round(heading);
+  try{
+    const ac=new AbortController(),t=setTimeout(()=>ac.abort(),9000);
+    const r=await fetch(url,{signal:ac.signal});clearTimeout(t);
+    TT.at=Date.now();
+    if(r.status===403||r.status===401){LIM.why='key rejected. Check it below.'}
+    else if(r.ok){
+      TT.lat=lat;TT.lon=lon;
+      const a=((await r.json()).addresses||[])[0],ad=a&&a.address||{};
+      LIM.road=(ad.routeNumbers&&ad.routeNumbers[0])||ad.street||'';
+      const m=String(ad.speedLimit||'').match(/([\d.]+)\s*(MPH|KMPH|KM)/i);
+      const v=m?(/MPH/i.test(m[2])?Math.round(+m[1]):Math.round(+m[1]*0.621371/5)*5):null;
+      LIM.why=v!=null?'posted limit':'no limit on file here';
+      if(v!=null){LIM.miss=0;showLimit(v)}else if(++LIM.miss>=2)showLimit(null);
+    }else LIM.why='busy ('+r.status+')';
+  }catch(e){TT.at=Date.now();LIM.why=e.name==='AbortError'?'slow to answer':'unreachable ('+(e.message||e.name)+')'}
+  LIM.busy=false;limDebug();
+}
 async function maybeLookup(lat,lon,heading,acc){
   if(acc>80){LIM.why='GPS accuracy too low';limDebug();return}
   if(LIM.busy)return;
+  if(P.ttKey)return tomtomLookup(lat,lon,heading);
   // reuse the roads we already downloaded while we're still on one of them
   const near=nearest(lat,lon,heading),age=Date.now()-LIM.at;
   if(near&&near.score<20&&age<120000&&meters(LIM.lat,LIM.lon,lat,lon)<600){await apply(near,lat,lon);return}
   if(age<8000)return;
   LIM.busy=true;LIM.why='looking up…';limDebug();
-  const d=await overpass(`[out:json][timeout:10];way(around:60,${lat.toFixed(6)},${lon.toFixed(6)})[highway~"${HW}"];out tags geom;`);
+  const d=await overpass(`[out:json][timeout:5];way(around:40,${lat.toFixed(6)},${lon.toFixed(6)})[highway];out tags geom;`);
   LIM.at=Date.now();
   if(d){LIM.ways=d.elements||[];LIM.lat=lat;LIM.lon=lon;LIM.fails=0;const n=nearest(lat,lon,heading);await apply(n,lat,lon)}
   else limDebug();
@@ -660,9 +690,13 @@ $('bClear').onclick=async()=>{
 $('segNight').onclick=e=>{const v=e.target.dataset.v;if(v){P.night=v;saveP();applyNight()}};
 $('segTank').onclick=e=>{const v=e.target.dataset.v;if(v){P.tankGal=+v;saveP();applyNight();renderVehicle()}};
 applyNight();setInterval(applyNight,60000);
+const ttState=()=>{$('ttState').textContent=P.ttKey?'TomTom key saved on this phone ('+P.ttKey.slice(0,4)+'…). Using TomTom.':'No TomTom key. Using free OpenStreetMap servers.'};
+$('ttKey').value=P.ttKey||'';ttState();
+$('ttSave').onclick=()=>{P.ttKey=$('ttKey').value.trim();saveP();TT.at=0;LIM.miss=0;LIM.src=P.ttKey?'TomTom':'';showLimit(null);LIM.why=P.ttKey?'key saved, waiting for GPS…':'key removed';ttState();limDebug();
+  if(S.lat&&P.ttKey&&gpsWatch!==null)navigator.geolocation.getCurrentPosition(p=>maybeLookup(p.coords.latitude,p.coords.longitude,p.coords.heading,p.coords.accuracy),()=>{},{enableHighAccuracy:true,maximumAge:5000})};
 $('bNet').onclick=async()=>{
   const out=$('netOut');out.textContent='Testing…';const lines=[];
-  const tests=[['GitHub (control)','https://api.github.com/zen'],...OVERPASS.map(u=>[new URL(u).host,u+'?data='+encodeURIComponent('[out:json];node(1);out;')])];
+  const tests=[['GitHub (control)','https://api.github.com/zen'],...(P.ttKey?[['TomTom','https://api.tomtom.com/search/2/reverseGeocode/29.04,-95.43.json?returnSpeedLimit=true&key='+encodeURIComponent(P.ttKey)]]:[]),...OVERPASS.map(u=>[new URL(u).host,u+'?data='+encodeURIComponent('[out:json];node(1);out;')])];
   for(const [name,url] of tests){
     const t0=performance.now();
     try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),10000);const r=await fetch(url,{signal:ac.signal});clearTimeout(tm);
