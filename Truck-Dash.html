@@ -135,7 +135,7 @@ html.night .g.mid .read .num,html.night .g.mpgg .read .num{text-shadow:none}
 .fill{display:none;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
 .fill.on{display:flex}
 .fill input{font:600 18px Barlow,system-ui,sans-serif;width:120px;min-height:46px;border-radius:12px;border:1px solid var(--line);background:#0c0304;color:var(--ink);padding:0 12px}
-.small{color:var(--dim);font-size:13px;margin-top:6px}
+.small{color:var(--dim);font-size:13px;margin-top:6px;white-space:pre-line}
 .sheet .go{background:#c8102e;color:#fff;border-color:#e0283f}
 .sheet .armed{background:#c8102e;color:#fff}
 .sheet p{color:var(--dim);font-size:14px;margin-top:10px}
@@ -161,6 +161,8 @@ html.night .g.mid .read .num,html.night .g.mpgg .read .num{text-shadow:none}
   </div>
   <h3>Speed limit</h3>
   <div class="small" id="limDbg">Waiting for GPS…</div>
+  <div class="row" style="margin-top:8px"><button id="bNet">Test map connection</button></div>
+  <div class="small" id="netOut"></div>
   <h3>Check engine</h3>
   <div class="codes" id="codes"><div class="small">Connect to check for codes.</div></div>
   <div class="row" style="margin-top:8px"><button id="bScan">Scan again</button><button id="bClear">Clear codes</button></div>
@@ -313,7 +315,7 @@ function startGps(){
 
 
 // ---------- speed limit from OpenStreetMap (free, no key) ----------
-const LIM={v:null,lat:0,lon:0,at:0,busy:false,miss:0,ways:[],road:'',why:'Waiting for GPS…',fails:0,named:{}};
+const LIM={errs:{},v:null,lat:0,lon:0,at:0,busy:false,miss:0,ways:[],road:'',why:'Waiting for GPS…',fails:0,named:{}};
 const HW='^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|unclassified|residential|living_street)$';
 const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
 function showLimit(v){LIM.v=v;$('sign').classList.toggle('on',v!=null);if(v!=null)$('limv').textContent=v;G.spd.limit(v)}
@@ -348,8 +350,8 @@ async function overpass(q){
     try{const ac=new AbortController(),t=setTimeout(()=>ac.abort(),10000);
       const r=await fetch(url+'?data='+encodeURIComponent(q),{signal:ac.signal});clearTimeout(t);
       if(r.ok)return await r.json();
-      LIM.why='map server busy ('+r.status+')';
-    }catch(e){LIM.why=e.name==='AbortError'?'map server slow':'no internet / blocked'}
+      LIM.why='map server busy ('+r.status+')';LIM.errs[url]='HTTP '+r.status;
+    }catch(e){LIM.why=e.name==='AbortError'?'map server slow':'no internet / blocked';LIM.errs[url]=(e.name||'')+' '+(e.message||'')}
     LIM.fails++;
   }
   return null;
@@ -657,6 +659,17 @@ $('bClear').onclick=async()=>{
 $('segNight').onclick=e=>{const v=e.target.dataset.v;if(v){P.night=v;saveP();applyNight()}};
 $('segTank').onclick=e=>{const v=e.target.dataset.v;if(v){P.tankGal=+v;saveP();applyNight();renderVehicle()}};
 applyNight();setInterval(applyNight,60000);
+$('bNet').onclick=async()=>{
+  const out=$('netOut');out.textContent='Testing…';const lines=[];
+  const tests=[['GitHub (control)','https://api.github.com/zen'],...OVERPASS.map(u=>[new URL(u).host,u+'?data='+encodeURIComponent('[out:json];node(1);out;')])];
+  for(const [name,url] of tests){
+    const t0=performance.now();
+    try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),10000);const r=await fetch(url,{signal:ac.signal});clearTimeout(tm);
+      lines.push(name+': '+(r.ok?'OK':'HTTP '+r.status)+' ('+Math.round(performance.now()-t0)+' ms)')}
+    catch(e){lines.push(name+': FAILED · '+(e.name||'')+' '+(e.message||''))}
+    out.textContent=lines.join('\n');
+  }
+};
 armReset($('rDrive'),'New drive',()=>{T.drive=blank();hist=[];save();renderTrips()});
 $('bConnect').onclick=()=>{stopDemo();startGps();connect()};
 $('bDemo').onclick=()=>demo?stopDemo():startDemo();
