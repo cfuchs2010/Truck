@@ -317,9 +317,10 @@ function startGps(){
 // ---------- speed limit from OpenStreetMap (free, no key) ----------
 const LIM={errs:{},v:null,lat:0,lon:0,at:0,busy:false,miss:0,ways:[],road:'',why:'Waiting for GPS…',fails:0,named:{}};
 const HW='^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|unclassified|residential|living_street)$';
-const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+const OVERPASS=['https://overpass.private.coffee/api/interpreter','https://overpass-api.de/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+LIM.good=OVERPASS[0];LIM.src='';
 function showLimit(v){LIM.v=v;$('sign').classList.toggle('on',v!=null);if(v!=null)$('limv').textContent=v;G.spd.limit(v)}
-function limDebug(){const el=$('limDbg');if(el)el.textContent=(LIM.road?LIM.road+' · ':'')+(LIM.v!=null?LIM.v+' mph':'no limit')+' · '+LIM.why}
+function limDebug(){const el=$('limDbg');if(el)el.textContent=(LIM.road?LIM.road+' · ':'')+(LIM.v!=null?LIM.v+' mph':'no limit')+' · '+LIM.why+(LIM.src?' · via '+LIM.src:'')}
 function parseMax(t){
   if(!t)return null;const m=String(t).match(/(\d+)\s*(mph)?/i);if(!m)return null;
   const n=+m[1];return m[2]?n:Math.round(n*0.621371/5)*5; // plain numbers are km/h
@@ -344,15 +345,15 @@ function nearest(lat,lon,heading){
   return best;
 }
 const roadName=t=>t.ref?(t.ref+(t.name?' ('+t.name+')':'')):(t.name||t.highway);
+// try the server that worked last time first; fail over quickly
 async function overpass(q){
-  for(let k=0;k<OVERPASS.length;k++){
-    const url=OVERPASS[(k+LIM.fails)%OVERPASS.length];
-    try{const ac=new AbortController(),t=setTimeout(()=>ac.abort(),10000);
+  const order=[LIM.good,...OVERPASS.filter(u=>u!==LIM.good)];
+  for(const url of order){
+    try{const ac=new AbortController(),t=setTimeout(()=>ac.abort(),7000);
       const r=await fetch(url+'?data='+encodeURIComponent(q),{signal:ac.signal});clearTimeout(t);
-      if(r.ok)return await r.json();
+      if(r.ok){const d=await r.json();LIM.good=url;LIM.src=new URL(url).host;return d}
       LIM.why='map server busy ('+r.status+')';LIM.errs[url]='HTTP '+r.status;
     }catch(e){LIM.why=e.name==='AbortError'?'map server slow':'no internet / blocked';LIM.errs[url]=(e.name||'')+' '+(e.message||'')}
-    LIM.fails++;
   }
   return null;
 }
