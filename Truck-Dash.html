@@ -374,12 +374,22 @@ async function sameRoadLimit(t,lat,lon){
   return LIM.named[ck]=top?+top[0]:null;
 }
 // TomTom: commercial road data, used when a key is saved on this phone
-const TT={lat:0,lon:0,at:0};
+const TT={lat:0,lon:0,at:0,hd:null};
+const angDiff=(a,b)=>{const d=Math.abs(a-b)%360;return d>180?360-d:d};
+function countLookup(){const m=new Date().toISOString().slice(0,7);if(!P.ttCount||P.ttCount.m!==m)P.ttCount={m,n:0};P.ttCount.n++;saveP();if(typeof ttState==='function')ttState()}
 async function tomtomLookup(lat,lon,heading){
-  const moved=meters(TT.lat,TT.lon,lat,lon),age=Date.now()-TT.at,moving=(S.gps||0)>3;
-  if(TT.at&&!(moved>350||(moving&&age>40000)||(!moving&&age>300000&&moved>50)))return;
-  LIM.busy=true;LIM.why='looking up…';LIM.src='TomTom';limDebug();
-  let url=`https://api.tomtom.com/search/2/reverseGeocode/${lat.toFixed(6)},${lon.toFixed(6)}.json?key=${encodeURIComponent(P.ttKey)}&returnSpeedLimit=true&radius=40`;
+  const mph=S.gps||0,moving=mph>3,hOk=heading!=null&&!isNaN(heading)&&mph>8;
+  const moved=meters(TT.lat,TT.lon,lat,lon),age=Date.now()-TT.at;
+  const turned=hOk&&TT.hd!=null&&angDiff(heading,TT.hd)>30;
+  // look up again on a turn, every ~200 m, or every 15 s while moving; never more than every 3 s
+  if(TT.at&&(age<3000||!(turned||moved>200||(moving&&age>15000)||(!moving&&age>300000&&moved>50))))return;
+  // ask about the spot ~3 s ahead so the sign changes as you reach the new limit, not after
+  let qlat=lat,qlon=lon;
+  if(hOk){const d=mph/2.237*3,t=heading*Math.PI/180;qlat=lat+d*Math.cos(t)/111320;qlon=lon+d*Math.sin(t)/(111320*Math.cos(lat*Math.PI/180))}
+  TT.hd=hOk?heading:TT.hd;
+  LIM.busy=true;LIM.src='TomTom';
+  countLookup();
+  let url=`https://api.tomtom.com/search/2/reverseGeocode/${qlat.toFixed(6)},${qlon.toFixed(6)}.json?key=${encodeURIComponent(P.ttKey)}&returnSpeedLimit=true&radius=40`;
   if(heading!=null&&!isNaN(heading)&&(S.gps||0)>8)url+='&heading='+Math.round(heading);
   try{
     const ac=new AbortController(),t=setTimeout(()=>ac.abort(),9000);
@@ -690,7 +700,7 @@ $('bClear').onclick=async()=>{
 $('segNight').onclick=e=>{const v=e.target.dataset.v;if(v){P.night=v;saveP();applyNight()}};
 $('segTank').onclick=e=>{const v=e.target.dataset.v;if(v){P.tankGal=+v;saveP();applyNight();renderVehicle()}};
 applyNight();setInterval(applyNight,60000);
-const ttState=()=>{$('ttState').textContent=P.ttKey?'TomTom key saved on this phone ('+P.ttKey.slice(0,4)+'…). Using TomTom.':'No TomTom key. Using free OpenStreetMap servers.'};
+var ttState=()=>{$('ttState').textContent=P.ttKey?'TomTom key saved ('+P.ttKey.slice(0,4)+'…). Using TomTom · '+((P.ttCount&&P.ttCount.m===new Date().toISOString().slice(0,7))?P.ttCount.n:0).toLocaleString()+' lookups this month (free tier is about 20,000).':'No TomTom key. Using free OpenStreetMap servers.'};
 $('ttKey').value=P.ttKey||'';ttState();
 $('ttSave').onclick=()=>{P.ttKey=$('ttKey').value.trim();saveP();TT.at=0;LIM.miss=0;LIM.src=P.ttKey?'TomTom':'';showLimit(null);LIM.why=P.ttKey?'key saved, waiting for GPS…':'key removed';ttState();limDebug();
   if(S.lat&&P.ttKey&&gpsWatch!==null)navigator.geolocation.getCurrentPosition(p=>maybeLookup(p.coords.latitude,p.coords.longitude,p.coords.heading,p.coords.accuracy),()=>{},{enableHighAccuracy:true,maximumAge:5000})};
