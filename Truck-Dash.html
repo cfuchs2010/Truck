@@ -136,6 +136,14 @@ html.night .g.mid .read .num,html.night .g.mpgg .read .num{text-shadow:none}
 .fill.on{display:flex}
 .fill input{font:600 18px Barlow,system-ui,sans-serif;width:120px;min-height:46px;border-radius:12px;border:1px solid var(--line);background:#0c0304;color:var(--ink);padding:0 12px}
 .small{color:var(--dim);font-size:13px;margin-top:6px;white-space:pre-line}
+.logf{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:10px;align-items:end}
+.logf label{display:grid;gap:4px;color:var(--dim);font-size:12px;font-weight:600}
+.logf input{font:600 17px Barlow,system-ui,sans-serif;min-height:46px;border-radius:12px;border:1px solid var(--line);background:#0c0304;color:var(--ink);padding:0 10px;width:100%;color-scheme:dark}
+.lg{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 12px}
+.lg b{font:700 22px "Barlow Condensed",system-ui,sans-serif}
+.lg span{color:var(--dim);font-size:13px}
+.lg button{min-height:40px;padding:0 12px;font-size:13px;color:var(--dim)}
+.lg button.armed{background:#c8102e;color:#fff}
 .sheet .go{background:#c8102e;color:#fff;border-color:#e0283f}
 .sheet .armed{background:#c8102e;color:#fff}
 .sheet p{color:var(--dim);font-size:14px;margin-top:10px}
@@ -151,7 +159,6 @@ html.night .g.mid .read .num,html.night .g.mpgg .read .num{text-shadow:none}
     <button id="bFull">Full screen</button>
     <button id="bClose">Close</button>
   </div>
-  <div class="fill" id="fillRow"><span>Gallons pumped</span><input id="galIn" type="number" inputmode="decimal" step="0.01" min="1" max="60" placeholder="e.g. 18.4"><button class="go" id="galSave">Save</button><button id="galSkip">Skip</button></div>
   <p id="msg">Tap the status line any time to open these controls.</p>
   <h3>Vehicle</h3>
   <div class="kv">
@@ -159,6 +166,21 @@ html.night .g.mid .read .num,html.night .g.mpgg .read .num{text-shadow:none}
     <div><b id="kvFuel">—</b><span>Fuel level</span></div>
     <div><b id="kvCal">—</b><span>MPG calibration</span></div>
   </div>
+  <h3 id="logH">Fill-up log</h3>
+  <div class="kv">
+    <div><b id="lgLast">—</b><span>Last tank</span></div>
+    <div><b id="lgAvg">—</b><span>Average, all logged</span></div>
+    <div><b id="lgCost">—</b><span>Fuel cost per mile</span></div>
+  </div>
+  <form class="logf" id="logForm">
+    <label>Date<input id="lgDate" type="date"></label>
+    <label>Miles driven<input id="lgMi" type="number" inputmode="decimal" step="0.1" min="1" max="1500" placeholder="trip odometer" required></label>
+    <label>Gallons pumped<input id="lgGal" type="number" inputmode="decimal" step="0.001" min="0.5" max="60" placeholder="from pump" required></label>
+    <label>$ per gallon<input id="lgPpg" type="number" inputmode="decimal" step="0.001" min="0" max="20" placeholder="optional"></label>
+    <button class="go" type="submit">Save fill-up</button>
+  </form>
+  <div class="small" id="lgNote">Reset your truck's trip odometer at each fill-up, then enter its miles here next time. Works even when the dashboard wasn't running.</div>
+  <div class="codes" id="lgList"></div>
   <h3>Speed limit</h3>
   <div class="small" id="limDbg">Waiting for GPS…</div>
   <div class="fill on" style="margin-top:8px"><input id="ttKey" type="password" autocomplete="off" placeholder="TomTom API key" style="width:min(320px,100%)"><button id="ttSave">Save key</button></div>
@@ -593,7 +615,7 @@ function renderVehicle(){
   if(!low&&!high)S._voltWarned=false;
   $('kvFuel').textContent=S.fuel!=null?Math.round(S.fuel)+'%':'—';
   $('kvCal').textContent=P.cal===1?'Not yet':'×'+P.cal.toFixed(2);
-  const avg=T.tank.gal>0.5?T.tank.mi/T.tank.gal:null;
+  const la=logAvg(),avg=la||(T.tank.gal>0.5?T.tank.mi/T.tank.gal:null);
   $('range').textContent=S.fuel!=null&&avg?' · '+Math.round(S.fuel/100*P.tankGal*avg)+' mi range':'';
 }
 
@@ -671,21 +693,56 @@ async function keepAwake(){try{if('wakeLock' in navigator)wake=await navigator.w
 function armReset(btn,label,fn){let t=null;btn.onclick=()=>{
   if(btn.classList.contains('armed')){clearTimeout(t);btn.classList.remove('armed');btn.textContent=label;fn();note(label==='Filled up'?'New tank started':'New drive started',2500);return}
   btn.classList.add('armed');btn.textContent='Tap again';t=setTimeout(()=>{btn.classList.remove('armed');btn.textContent=label},3000)}}
+// ---------- fill-up log (works even when the dashboard wasn't running) ----------
 let lastTank=null;
+if(!Array.isArray(P.log))P.log=[];
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+function logAvg(){if(!Array.isArray(P.log))return null;const mi=P.log.reduce((a,e)=>a+e.mi,0),g=P.log.reduce((a,e)=>a+e.gal,0);return g>0?mi/g:null}
+function renderLog(){
+  const L=P.log,last=L[L.length-1];
+  $('lgLast').textContent=last?(last.mi/last.gal).toFixed(1)+' mpg':'—';
+  const a=logAvg();$('lgAvg').textContent=a?a.toFixed(1)+' mpg':'—';
+  const pr=L.filter(e=>e.ppg>0),pm=pr.reduce((a,e)=>a+e.mi,0);
+  $('lgCost').textContent=pm>0?'$'+(pr.reduce((a,e)=>a+e.gal*e.ppg,0)/pm).toFixed(2):'—';
+  const el=$('lgList');el.innerHTML='';
+  L.slice(-12).reverse().forEach(e=>{
+    const row=document.createElement('div');row.className='lg';
+    const b=document.createElement('b');b.textContent=(e.mi/e.gal).toFixed(1);
+    const sp=document.createElement('span');
+    const dt=new Date(e.d+'T12:00').toLocaleDateString(undefined,{month:'short',day:'numeric'});
+    sp.textContent=dt+' · '+e.mi.toFixed(1)+' mi · '+e.gal.toFixed(2)+' gal'+(e.ppg>0?' · $'+(e.gal*e.ppg).toFixed(2):'');
+    const x=document.createElement('button');x.type='button';x.textContent='Delete';let t=null;
+    x.onclick=()=>{if(x.classList.contains('armed')){P.log=P.log.filter(z=>z!==e);saveP();renderLog();renderVehicle();return}
+      x.classList.add('armed');x.textContent='Tap again';t=setTimeout(()=>{x.classList.remove('armed');x.textContent='Delete'},3000)};
+    row.append(b,sp,x);el.append(row);
+  });
+}
+function openLog(prefMi){
+  $('lgDate').value=today();$('lgMi').value=prefMi?prefMi.toFixed(1):'';$('lgGal').value='';
+  if(P.lastPpg)$('lgPpg').value=P.lastPpg;
+  sheet(true);setTimeout(()=>$('logH').scrollIntoView({behavior:'smooth',block:'start'}),350);
+}
 armReset($('rTank'),'Filled up',()=>{lastTank={...T.tank};T.tank={...blank(),start:Date.now()};save();renderTrips();
-  $('fillRow').classList.add('on');$('galIn').value='';sheet(true);
-  $('msg').textContent='Enter the gallons from the pump receipt to calibrate MPG to your truck (optional).'});
-$('galSave').onclick=()=>{
-  const g=parseFloat($('galIn').value);
-  if(lastTank&&g>1&&lastTank.gal>1&&lastTank.mi>20){
-    const ratio=g/(lastTank.gal/P.cal); // what the raw math should have said
-    if(ratio>0.6&&ratio<1.5){P.cal=P.cal===1?ratio:(P.cal+ratio)/2;saveP();
-      $('msg').textContent='Calibrated: last tank was '+(lastTank.mi/g).toFixed(1)+' mpg by the pump. Future MPG adjusted ×'+P.cal.toFixed(2)+'.'}
-    else $('msg').textContent='That number looks off from what the truck measured, so calibration was skipped.';
-  }else $('msg').textContent='Need at least 20 miles on the last tank to calibrate. Saved the new tank anyway.';
-  $('fillRow').classList.remove('on');renderVehicle();
+  openLog(lastTank.mi>5?lastTank.mi:null);
+  $('lgNote').textContent='New tank started. Enter the trip-odometer miles and the gallons from the pump.'+(lastTank.mi>5?' Miles are filled in from the dashboard; change them if it wasn\'t running the whole tank.':'')});
+$('logForm').onsubmit=e=>{
+  e.preventDefault();
+  const mi=parseFloat($('lgMi').value),gal=parseFloat($('lgGal').value),ppg=parseFloat($('lgPpg').value)||0,d=$('lgDate').value||today();
+  if(!(mi>0&&gal>0)){$('lgNote').textContent='Enter both miles and gallons.';return}
+  const mpg=mi/gal;
+  if(mpg<3||mpg>60){$('lgNote').textContent=mpg.toFixed(1)+' mpg looks off. Check the numbers.';return}
+  P.log.push({d,mi,gal,ppg});P.log.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);if(ppg>0)P.lastPpg=ppg;
+  let msg='Saved: '+mpg.toFixed(1)+' mpg'+(ppg>0?', $'+(gal*ppg).toFixed(2)+' fill-up':'')+'.';
+  // calibrate the live MPG from this tank, using whatever part of it the dashboard saw
+  if(lastTank&&d===today()&&lastTank.mi>=20&&lastTank.gal>0.5){
+    const appMpg=lastTank.mi/lastTank.gal,ratio=appMpg/mpg;
+    if(ratio>0.6&&ratio<1.6){const nc=P.cal*ratio;P.cal=P.cal===1?nc:(P.cal+nc)/2;msg+=' Live MPG calibrated ×'+P.cal.toFixed(2)+' (dashboard measured '+appMpg.toFixed(1)+').'}
+  }
+  if(d!==today()&&!lastTank)msg+=' Logged as a past fill-up; dashboard tank unchanged.';
+  lastTank=null;saveP();renderLog();renderVehicle();
+  $('lgNote').textContent=msg;$('lgMi').value='';$('lgGal').value='';
 };
-$('galSkip').onclick=()=>{$('fillRow').classList.remove('on');$('msg').textContent='New tank started.'};
+renderLog();$('lgDate').value=today();if(P.lastPpg)$('lgPpg').value=P.lastPpg;
 $('iCel').onclick=()=>sheet(true);
 $('bScan').onclick=async()=>{if(!running){$('codes').innerHTML='<div class="small">Connect first.</div>';return}$('codes').innerHTML='<div class="small">Scanning…</div>';await checkCodes()};
 let clearArm=null;
